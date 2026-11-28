@@ -13,11 +13,11 @@ RUN printf 'openssl_conf = c\n[c]\nssl_conf = s\n[s]\nsystem_default = d\n[d]\nG
  && OPENSSL_CONF=/tmp/ossl.cnf pip install -r requirements.txt \
  && rm /tmp/ossl.cnf
 
-COPY fleetpulse ./fleetpulse
+COPY fleetrune ./fleetrune
 COPY main.py .
 
-RUN useradd --create-home --uid 10001 fleetpulse
-USER fleetpulse
+RUN useradd --create-home --uid 10001 fleetrune
+USER fleetrune
 
 EXPOSE 8080
-CMD ["python", "-m", "fleetpulse"]
+CMD ["python", "-m", "fleetrune"]

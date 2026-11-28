@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-DATA = Path(__file__).resolve().parent.parent / "fleetpulse" / "sim" / "data"
+DATA = Path(__file__).resolve().parent.parent / "fleetrune" / "sim" / "data"
 
 
 def at_fraction(points: list[list[float]], frac: float) -> list[float]:
@@ -55,7 +55,7 @@ def main() -> int:
                       "center": [round(lat + 0.0015, 6), round(lon + 0.0015, 6)], "radius_m": 150,
                       "capabilities": ["ICE", "EV"] if "EV" in name or i % 2 else ["ICE"]})
 
-    out = {"note": "Synthetic points of interest for the FleetPulse simulator; not official data.",
+    out = {"note": "Synthetic points of interest for the Fleetrune simulator; not official data.",
            "zones": zones}
     (DATA / "geo.json").write_text(json.dumps(out, indent=1))
     print(f"wrote {DATA / 'geo.json'} with {len(zones)} zones")

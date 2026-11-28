@@ -5,7 +5,7 @@ import json
 import math
 from pathlib import Path
 
-GEO = Path(__file__).resolve().parent.parent / "fleetpulse" / "sim" / "data" / "geo.json"
+GEO = Path(__file__).resolve().parent.parent / "fleetrune" / "sim" / "data" / "geo.json"
 
 
 def ring(z: dict, sides: int = 32) -> list[list[float]]:

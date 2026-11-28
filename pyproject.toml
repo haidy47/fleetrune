@@ -1,5 +1,5 @@
 [project]
-name = "fleetpulse"
+name = "fleetrune"
 version = "1.0.0"
 description = "Real-time fleet health, safety and compliance copilot on Condense (Configure 2026, team zoon)"
 readme = "README.md"

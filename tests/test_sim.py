@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from fleetpulse.config import Settings
-from fleetpulse.sim.stage import SCENARIOS, SimStage
+from fleetrune.config import Settings
+from fleetrune.sim.stage import SCENARIOS, SimStage
 
 T0 = 1_764_300_000_000
 

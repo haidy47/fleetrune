@@ -8,7 +8,7 @@ from . import config, logs
 from .bus import MemoryBus, make_bus
 from .runtime import Runner, Stage, install_signal_handlers
 
-log = logs.get("fleetpulse")
+log = logs.get("fleetrune")
 
 
 def stage_for(role: str, settings: config.Settings) -> Stage:

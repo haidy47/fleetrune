@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-from fleetpulse.bus import KafkaBus
-from fleetpulse.config import Settings
+from fleetrune.bus import KafkaBus
+from fleetrune.config import Settings
 
 pytest.importorskip("confluent_kafka")
 

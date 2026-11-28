@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "fleetpulse/control",
+  "$id": "fleetrune/control",
   "title": "control",
   "type": "object",
   "required": [

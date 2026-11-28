@@ -8,7 +8,7 @@ import urllib.request
 from pathlib import Path
 
 OSRM = "https://router.project-osrm.org/route/v1/driving/{coords}?overview=full&geometries=geojson"
-OUT = Path(__file__).resolve().parent.parent / "fleetpulse" / "sim" / "data" / "routes.json"
+OUT = Path(__file__).resolve().parent.parent / "fleetrune" / "sim" / "data" / "routes.json"
 
 PLACES = {
     "peenya": (13.0285, 77.5197),
@@ -57,7 +57,7 @@ def thin(points: list[tuple[float, float]], min_gap_m: float = 40.0) -> list[tup
 def fetch(a: str, b: str) -> dict:
     (la1, lo1), (la2, lo2) = PLACES[a], PLACES[b]
     url = OSRM.format(coords=f"{lo1},{la1};{lo2},{la2}")
-    req = urllib.request.Request(url, headers={"User-Agent": "fleetpulse-route-builder/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "fleetrune-route-builder/1.0"})
     with urllib.request.urlopen(req, timeout=30) as r:
         data = json.load(r)
     if data.get("code") != "Ok":

@@ -14,7 +14,7 @@ from . import logs
 from .bus import Bus, Consumer, Record, make_bus
 from .config import Settings
 
-log = logs.get("fleetpulse.runtime")
+log = logs.get("fleetrune.runtime")
 
 TRACE_KEY = "_trace"
 MAX_TRACE_HOPS = 16

@@ -26,7 +26,7 @@ VENDOR_TO_CANONICAL: dict[str, str] = {
     "routeId": "route_id",
 }
 
-CANONICAL_CONSTANTS = {"schema_version": SCHEMA_VERSION, "source": "fp-sim"}
+CANONICAL_CONSTANTS = {"schema_version": SCHEMA_VERSION, "source": "fr-sim"}
 
 CANONICAL_REQUIRED = ("vehicle_id", "ts", "lat", "lon", "speed_kmh", "powertrain")
 

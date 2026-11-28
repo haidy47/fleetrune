@@ -11,7 +11,7 @@ from typing import Protocol
 from . import logs
 from .config import Settings
 
-log = logs.get("fleetpulse.bus")
+log = logs.get("fleetrune.bus")
 
 
 @dataclass

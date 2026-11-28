@@ -3,9 +3,9 @@ from __future__ import annotations
 import threading
 import time
 
-from fleetpulse.bus import MemoryBus
-from fleetpulse.config import Settings
-from fleetpulse.runtime import Out, Runner, Stage
+from fleetrune.bus import MemoryBus
+from fleetrune.config import Settings
+from fleetrune.runtime import Out, Runner, Stage
 
 
 class Echo(Stage):
@@ -44,19 +44,19 @@ def test_dlq_receives_undecodable_and_invalid_messages():
 def test_trace_hops_are_appended():
     s = Settings(prefix="zoon")
     bus = MemoryBus()
-    bus.produce("zoon.telemetry", "k", {"vehicle_id": "V1", "_trace": [{"s": "fp-sim", "out": 1}]})
+    bus.produce("zoon.telemetry", "k", {"vehicle_id": "V1", "_trace": [{"s": "fr-sim", "out": 1}]})
     _run(Echo(), bus, s)
     trace = bus.messages("zoon.telemetry.enriched")[0]["_trace"]
-    assert [h["s"] for h in trace] == ["fp-sim", "echo"]
+    assert [h["s"] for h in trace] == ["fr-sim", "echo"]
     assert trace[-1]["out"] >= trace[-1]["in"]
 
 
 def test_every_topic_and_group_uses_the_team_prefix():
-    from fleetpulse.config import TOPICS
+    from fleetrune.config import TOPICS
 
     s = Settings(prefix="zoon")
     assert all(s.topic(t).startswith("zoon.") for t in TOPICS)
-    assert s.group("fp-enricher") == "zoon.cg.fp-enricher"
+    assert s.group("fr-enricher") == "zoon.cg.fr-enricher"
 
 
 def test_settings_never_print_secrets():
@@ -65,16 +65,16 @@ def test_settings_never_print_secrets():
 
 
 def test_underscore_prefix_is_used_exactly_as_sent():
-    from fleetpulse.config import TOPICS
+    from fleetrune.config import TOPICS
 
     s = Settings(prefix="zoon_")
     assert s.topic("vendor") == "zoon_can_vendor" and s.topic("enriched") == "zoon_telemetry_enriched"
-    assert s.group("fp-enricher") == "zoon_cg_fp-enricher"
+    assert s.group("fr-enricher") == "zoon_cg_fr-enricher"
     assert all(s.topic(t).startswith("zoon_") for t in TOPICS)
 
 
 def test_topic_count_fits_the_cluster_limit():
-    from fleetpulse.config import MAX_TOPICS
+    from fleetrune.config import MAX_TOPICS
 
     s = Settings(prefix="zoon_")
     names = s.physical_topics()
@@ -83,7 +83,7 @@ def test_topic_count_fits_the_cluster_limit():
 
 
 def test_shared_topic_routes_by_channel_and_skips_other_streams():
-    from fleetpulse.runtime import Out
+    from fleetrune.runtime import Out
 
     class Probe(Stage):
         name = "probe"

@@ -8,7 +8,7 @@ from ..config import Settings
 from ..runtime import Out, Stage
 from . import fleet as F
 
-log = logs.get("fleetpulse.sim")
+log = logs.get("fleetrune.sim")
 
 SCENARIOS = ("overheat", "compound", "oil_leak", "ev_thermal", "low_energy", "harsh_driver",
              "school_speeding", "no_entry_breach")
@@ -21,7 +21,7 @@ TIMED = {"harsh_driver": 8 * 60_000, "school_speeding": 6 * 60_000, "no_entry_br
 
 
 class SimStage(Stage):
-    name = "fp-sim"
+    name = "fr-sim"
     inputs = ("control", "dispatch")
     tick_interval_ms = 1000
 
