@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fleetpulse/vendor-frame",
+  "title": "vendor-frame",
+  "type": "object",
+  "required": [
+    "devId",
+    "tsMs",
+    "lat",
+    "lon",
+    "spdKmh",
+    "pwr"
+  ],
+  "properties": {
+    "devId": {
+      "type": "string"
+    },
+    "tsMs": {
+      "type": "integer"
+    },
+    "lat": {
+      "type": "number",
+      "minimum": -90,
+      "maximum": 90
+    },
+    "lon": {
+      "type": "number",
+      "minimum": -180,
+      "maximum": 180
+    },
+    "spdKmh": {
+      "type": "number"
+    },
+    "hdgDeg": {
+      "type": "number"
+    },
+    "odoKm": {
+      "type": "number"
+    },
+    "engRpm": {
+      "type": "number"
+    },
+    "cltC": {
+      "type": "number"
+    },
+    "oilBar": {
+      "type": "number"
+    },
+    "batV": {
+      "type": "number"
+    },
+    "energyPct": {
+      "type": "number"
+    },
+    "packC": {
+      "type": "number"
+    },
+    "hvV": {
+      "type": "number"
+    },
+    "dtc": {
+      "type": "string"
+    },
+    "drvId": {
+      "type": "string"
+    },
+    "vClass": {
+      "enum": [
+        "HGV",
+        "LCV"
+      ]
+    },
+    "pwr": {
+      "enum": [
+        "ICE",
+        "EV"
+      ]
+    },
+    "routeId": {
+      "type": "string"
+    },
+    "_trace": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "s",
+          "out"
+        ],
+        "properties": {
+          "s": {
+            "type": "string"
+          },
+          "out": {
+            "type": "integer"
+          },
+          "in": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

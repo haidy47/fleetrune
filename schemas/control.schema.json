@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fleetpulse/control",
+  "title": "control",
+  "type": "object",
+  "required": [
+    "cmd"
+  ],
+  "properties": {
+    "cmd": {
+      "enum": [
+        "scenario",
+        "clear",
+        "reel",
+        "ack"
+      ]
+    },
+    "scenario": {
+      "type": "string"
+    },
+    "vehicle_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "_trace": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "s",
+          "out"
+        ],
+        "properties": {
+          "s": {
+            "type": "string"
+          },
+          "out": {
+            "type": "integer"
+          },
+          "in": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}

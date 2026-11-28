@@ -1,0 +1,365 @@
+{
+ "note": "Synthetic points of interest for the FleetPulse simulator; not official data.",
+ "zones": [
+  {
+   "id": "depot-peenya",
+   "name": "Peenya Depot",
+   "type": "depot",
+   "shape": "circle",
+   "center": [
+    13.028506,
+    77.519714
+   ],
+   "radius_m": 400
+  },
+  {
+   "id": "depot-electronic_city",
+   "name": "Electronic City Depot",
+   "type": "depot",
+   "shape": "circle",
+   "center": [
+    12.845149,
+    77.660207
+   ],
+   "radius_m": 400
+  },
+  {
+   "id": "depot-yeshwanthpur",
+   "name": "Yeshwanthpur Depot",
+   "type": "depot",
+   "shape": "circle",
+   "center": [
+    13.023854,
+    77.550399
+   ],
+   "radius_m": 400
+  },
+  {
+   "id": "depot-kengeri",
+   "name": "Kengeri Depot",
+   "type": "depot",
+   "shape": "circle",
+   "center": [
+    12.908013,
+    77.481991
+   ],
+   "radius_m": 400
+  },
+  {
+   "id": "depot-hoskote",
+   "name": "Hoskote Depot",
+   "type": "depot",
+   "shape": "circle",
+   "center": [
+    13.070634,
+    77.798199
+   ],
+   "radius_m": 400
+  },
+  {
+   "id": "depot-airport",
+   "name": "Airport Depot",
+   "type": "depot",
+   "shape": "circle",
+   "center": [
+    13.19855,
+    77.706599
+   ],
+   "radius_m": 400
+  },
+  {
+   "id": "depot-nelamangala",
+   "name": "Nelamangala Depot",
+   "type": "depot",
+   "shape": "circle",
+   "center": [
+    13.097389,
+    77.392399
+   ],
+   "radius_m": 400
+  },
+  {
+   "id": "depot-bommasandra",
+   "name": "Bommasandra Depot",
+   "type": "depot",
+   "shape": "circle",
+   "center": [
+    12.816897,
+    77.69424
+   ],
+   "radius_m": 400
+  },
+  {
+   "id": "school-01",
+   "name": "School Zone 01",
+   "type": "school",
+   "shape": "circle",
+   "center": [
+    12.980879,
+    77.570686
+   ],
+   "radius_m": 300,
+   "rule": {
+    "speed_cap_kmh": 25,
+    "hours": [
+     [
+      7,
+      0,
+      18,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "school-02",
+   "name": "School Zone 02",
+   "type": "school",
+   "shape": "circle",
+   "center": [
+    12.951023,
+    77.597411
+   ],
+   "radius_m": 300,
+   "rule": {
+    "speed_cap_kmh": 25,
+    "hours": [
+     [
+      7,
+      0,
+      18,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "school-03",
+   "name": "School Zone 03",
+   "type": "school",
+   "shape": "circle",
+   "center": [
+    12.961474,
+    77.584091
+   ],
+   "radius_m": 300,
+   "rule": {
+    "speed_cap_kmh": 25,
+    "hours": [
+     [
+      7,
+      0,
+      18,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "school-04",
+   "name": "School Zone 04",
+   "type": "school",
+   "shape": "circle",
+   "center": [
+    12.993568,
+    77.608023
+   ],
+   "radius_m": 300,
+   "rule": {
+    "speed_cap_kmh": 25,
+    "hours": [
+     [
+      7,
+      0,
+      18,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "school-05",
+   "name": "School Zone 05",
+   "type": "school",
+   "shape": "circle",
+   "center": [
+    12.915242,
+    77.623652
+   ],
+   "radius_m": 300,
+   "rule": {
+    "speed_cap_kmh": 25,
+    "hours": [
+     [
+      7,
+      0,
+      18,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "school-06",
+   "name": "School Zone 06",
+   "type": "school",
+   "shape": "circle",
+   "center": [
+    12.950248,
+    77.537391
+   ],
+   "radius_m": 300,
+   "rule": {
+    "speed_cap_kmh": 25,
+    "hours": [
+     [
+      7,
+      0,
+      18,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "noentry-cbd",
+   "name": "CBD Heavy-Vehicle No-Entry Zone",
+   "type": "no_entry",
+   "shape": "polygon",
+   "polygon": [
+    [
+     12.985,
+     77.565
+    ],
+    [
+     12.985,
+     77.615
+    ],
+    [
+     12.955,
+     77.615
+    ],
+    [
+     12.955,
+     77.565
+    ]
+   ],
+   "rule": {
+    "vehicle_classes": [
+     "HGV"
+    ],
+    "hours": [
+     [
+      0,
+      0,
+      23,
+      59
+     ]
+    ]
+   }
+  },
+  {
+   "id": "bay-01",
+   "name": "Peenya Truck Care",
+   "type": "service_bay",
+   "shape": "circle",
+   "center": [
+    13.02006,
+    77.55987
+   ],
+   "radius_m": 150,
+   "capabilities": [
+    "ICE",
+    "EV"
+   ]
+  },
+  {
+   "id": "bay-02",
+   "name": "Whitefield Service Hub",
+   "type": "service_bay",
+   "shape": "circle",
+   "center": [
+    12.995538,
+    77.703115
+   ],
+   "radius_m": 150,
+   "capabilities": [
+    "ICE"
+   ]
+  },
+  {
+   "id": "bay-03",
+   "name": "Hosur Road Fleet Service",
+   "type": "service_bay",
+   "shape": "circle",
+   "center": [
+    12.920878,
+    77.622788
+   ],
+   "radius_m": 150,
+   "capabilities": [
+    "ICE",
+    "EV"
+   ]
+  },
+  {
+   "id": "bay-04",
+   "name": "Hebbal North Workshop",
+   "type": "service_bay",
+   "shape": "circle",
+   "center": [
+    13.104451,
+    77.60178
+   ],
+   "radius_m": 150,
+   "capabilities": [
+    "ICE"
+   ]
+  },
+  {
+   "id": "bay-05",
+   "name": "Mysore Road Service Point",
+   "type": "service_bay",
+   "shape": "circle",
+   "center": [
+    12.915031,
+    77.468954
+   ],
+   "radius_m": 150,
+   "capabilities": [
+    "ICE",
+    "EV"
+   ]
+  },
+  {
+   "id": "bay-06",
+   "name": "Old Madras Road EV & Truck Bay",
+   "type": "service_bay",
+   "shape": "circle",
+   "center": [
+    12.974553,
+    77.618569
+   ],
+   "radius_m": 150,
+   "capabilities": [
+    "ICE",
+    "EV"
+   ]
+  },
+  {
+   "id": "bay-07",
+   "name": "KR Puram Heavy Vehicle Centre",
+   "type": "service_bay",
+   "shape": "circle",
+   "center": [
+    12.995961,
+    77.665538
+   ],
+   "radius_m": 150,
+   "capabilities": [
+    "ICE",
+    "EV"
+   ]
+  }
+ ]
+}
