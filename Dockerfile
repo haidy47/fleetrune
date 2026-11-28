@@ -9,7 +9,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install -r requirements.txt
+RUN printf 'openssl_conf = c\n[c]\nssl_conf = s\n[s]\nsystem_default = d\n[d]\nGroups = X25519:P-256\n' > /tmp/ossl.cnf \
+ && OPENSSL_CONF=/tmp/ossl.cnf pip install -r requirements.txt \
+ && rm /tmp/ossl.cnf
 
 COPY fleetpulse ./fleetpulse
 COPY main.py .
