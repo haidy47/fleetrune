@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fleetrune/threshold-alert",
+  "title": "threshold-alert",
+  "type": "object",
+  "required": [
+    "alert_id",
+    "type",
+    "rule",
+    "field",
+    "vehicle_id",
+    "ts"
+  ],
+  "properties": {
+    "alert_id": {
+      "type": "string"
+    },
+    "type": {
+      "const": "threshold_alert"
+    },
+    "rule": {
+      "type": "string"
+    },
+    "field": {
+      "type": "string"
+    },
+    "value": {
+      "type": "number"
+    },
+    "threshold": {
+      "type": "number"
+    },
+    "vehicle_id": {
+      "type": "string"
+    },
+    "ts": {
+      "type": "integer"
+    },
+    "since_ts": {
+      "type": "integer"
+    },
+    "_trace": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "s",
+          "out"
+        ],
+        "properties": {
+          "s": {
+            "type": "string"
+          },
+          "out": {
+            "type": "integer"
+          },
+          "in": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}

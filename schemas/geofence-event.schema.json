@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fleetrune/geofence-event",
+  "title": "geofence-event",
+  "type": "object",
+  "required": [
+    "event_id",
+    "type",
+    "transition",
+    "zone_id",
+    "zone_type",
+    "vehicle_id",
+    "ts"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string"
+    },
+    "type": {
+      "const": "geofence"
+    },
+    "transition": {
+      "enum": [
+        "enter",
+        "exit"
+      ]
+    },
+    "zone_id": {
+      "type": "string"
+    },
+    "zone_name": {
+      "type": "string"
+    },
+    "zone_type": {
+      "enum": [
+        "depot",
+        "school",
+        "no_entry",
+        "service_bay"
+      ]
+    },
+    "vehicle_id": {
+      "type": "string"
+    },
+    "ts": {
+      "type": "integer"
+    },
+    "_trace": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "s",
+          "out"
+        ],
+        "properties": {
+          "s": {
+            "type": "string"
+          },
+          "out": {
+            "type": "integer"
+          },
+          "in": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}
