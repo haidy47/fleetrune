@@ -151,3 +151,18 @@ def test_one_oil_leak_is_one_incident_and_counted_once(seed):
     kpi = [k for k in pipe.log["incidents"] if k.get("record") == "kpi"][-1]
     assert kpi["failures_prevented"] + kpi["failures_occurred"] <= len(
         {r["incident_id"] for r in incidents(pipe) if r["family"] in ("engine_thermal", "oil", "ev_battery")})
+
+
+@pytest.mark.parametrize("seed", [8, 11, 14])
+def test_ev_range_risk_resolves_once_the_van_has_charged(seed):
+    pipe, sim = build(Settings(fleet_size=16, seed=seed, time_scale=2.0))
+    t = pipe.run(T0, 30)
+    vid = inject(pipe, "low_energy", t)
+    pipe.run(t, 900)
+    mine = [r for r in incidents(pipe) if r["vehicle_id"] == vid and r["family"] == "energy"]
+    assert mine, "low_energy should open an energy incident"
+    assert len({r["incident_id"] for r in mine}) == 1
+    final = mine[-1]
+    assert final["status"] == "resolved", final["status"]
+    assert final["evidence"][-1]["type"] == "charged"
+    assert any(d["vehicle_id"] == vid and d.get("action_code") == "reroute_charge" for d in pipe.log["dispatch"])

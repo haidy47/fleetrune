@@ -56,3 +56,22 @@ def test_compliant_driver_pulls_over_after_notice():
     sim.handle("dispatch", {"channel": "driver", "vehicle_id": vid, "action_code": "pull_over"}, T0)
     list(sim.tick(T0 + 16_000))
     assert sim.by_id[vid].hold_until_ms > T0 + 16_000
+
+
+def test_compliant_ev_driver_stops_to_charge_after_reroute_notice():
+    sim = SimStage(Settings(fleet_size=12, seed=5))
+    list(sim.tick(T0))
+    ack = list(sim.handle("control", {"cmd": "scenario", "scenario": "low_energy"}, T0))[0].value
+    v = sim.by_id[ack["vehicle_id"]]
+    v.energy_pct = 3.0
+    sim.handle("dispatch", {"channel": "driver", "vehicle_id": v.vid, "action_code": "reroute_charge"}, T0)
+    t = T0
+    for _ in range(59):
+        t += 1000
+        list(sim.tick(t))
+    assert v.dwell_s <= 0 and not v.scenarios["low_energy"].ended
+    for _ in range(400):
+        t += 1000
+        list(sim.tick(t))
+    assert v.scenarios["low_energy"].ended, "charging stop ends the fast drain"
+    assert v.energy_pct >= 85, f"charged to {v.energy_pct:.0f}%"

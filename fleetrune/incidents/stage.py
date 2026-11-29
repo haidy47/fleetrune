@@ -18,6 +18,7 @@ DRIVING_QUIET_RESOLVE_MS = 10 * 60_000
 ESCALATE_IF_MOVING_MS = 90_000
 STOPPED_MITIGATE_MS = 45_000
 REOPEN_WINDOW_MS = 3 * 60_000
+ENERGY_RECOVERED_PCT = 30.0
 SCHOOL_TOLERANCE_KMH = 5
 SCHOOL_PERSIST_MS = 5_000
 HEALTH_FAMILIES = ("engine_thermal", "oil", "ev_battery", "electrical")
@@ -296,6 +297,13 @@ class IncidentStage(Stage):
                 inc.status, inc.severity = "escalated", 3
                 self._evidence(inc, msg, "moving_again", "Vehicle moving again before the fault cleared")
                 outs += self._emit(inc, now, "escalated: moving again")
+        inc = self.open.get((vid, "energy"))
+        soc = msg.get("energy_pct")
+        if inc and isinstance(soc, int | float) and soc >= ENERGY_RECOVERED_PCT:
+            inc.status, inc.resolved_ts = "resolved", c.ts
+            inc.detail = f"Charged to {soc:.0f}%"
+            self._evidence(inc, msg, "charged", inc.detail)
+            outs += self._emit(inc, now, "resolved: charged")
         return outs
 
     def _on_safety(self, msg: dict, now: int) -> list[Out]:

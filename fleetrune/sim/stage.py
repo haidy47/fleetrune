@@ -17,6 +17,10 @@ REEL = [(20, "overheat"), (80, "harsh_driver"), (140, "school_speeding"), (200, 
         (260, "no_entry_breach"), (320, "compound"), (400, "oil_leak"), (460, "low_energy")]
 REEL_PERIOD_S = 720
 
+CHARGE_REACTION_MS = 60_000
+CHARGE_PCT_PER_S = 0.6
+CHARGE_TARGET_PCT = 90.0
+
 TIMED = {"harsh_driver": 8 * 60_000, "school_speeding": 6 * 60_000, "no_entry_breach": 10 * 60_000}
 
 
@@ -37,6 +41,7 @@ class SimStage(Stage):
         self.pending: list[Out] = []
         self.injected = 0
         self.pending_holds: dict[str, int] = {}
+        self.pending_charge: dict[str, int] = {}
 
     def handle(self, topic: str, msg: dict, now: int) -> Iterable[Out]:
         if topic == "dispatch":
@@ -64,6 +69,8 @@ class SimStage(Stage):
         code = msg.get("action_code")
         if code in ("pull_over", "stop_safely"):
             self.pending_holds[v.vid] = now + 15_000
+        elif code == "reroute_charge" and v.powertrain == "EV":
+            self.pending_charge.setdefault(v.vid, now + CHARGE_REACTION_MS)
         elif code == "slow_down":
             sc = v.scenario("school_speeding")
             if sc:
@@ -71,6 +78,13 @@ class SimStage(Stage):
             hd = v.scenario("harsh_driver")
             if hd and msg.get("family") == "driving":
                 hd.ended = True
+
+    @staticmethod
+    def _charging_stop(v: F.Vehicle) -> None:
+        low = v.scenario("low_energy")
+        if low:
+            low.ended = True
+        v.dwell_s = max(v.dwell_s, (CHARGE_TARGET_PCT - v.energy_pct) / CHARGE_PCT_PER_S + 10)
 
     def clear(self, vehicle_id: str | None) -> None:
         targets = [self.by_id[vehicle_id]] if vehicle_id in self.by_id else self.fleet
@@ -129,12 +143,16 @@ class SimStage(Stage):
             if now >= t:
                 self.by_id[vid].hold_until_ms = now + 5 * 60_000
                 del self.pending_holds[vid]
+        for vid, t in list(self.pending_charge.items()):
+            if now >= t:
+                self._charging_stop(self.by_id[vid])
+                del self.pending_charge[vid]
         for v in self.fleet:
             for name, sc in v.scenarios.items():
                 if not sc.ended and name in TIMED and now - sc.started_ms > TIMED[name]:
                     sc.ended = True
             if v.powertrain == "EV" and v.dwell_s > 0 and v.energy_pct < 90:
-                v.energy_pct = min(90.0, v.energy_pct + 0.6 * dt)
+                v.energy_pct = min(CHARGE_TARGET_PCT, v.energy_pct + CHARGE_PCT_PER_S * dt)
             v.step(now, dt, self.settings.time_scale, traffic)
             outs.append(Out("vendor", v.frame(now), key=v.vid))
         return outs
