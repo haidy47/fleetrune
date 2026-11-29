@@ -9,8 +9,12 @@
   const fmtDur = (s) => {
     if (s == null) return "–";
     s = Math.max(0, Math.round(s));
-    const m = Math.floor(s / 60), r = s % 60;
-    return m ? `${m}m ${String(r).padStart(2, "0")}s` : `${r}s`;
+    if (s < 3600) { const m = Math.floor(s / 60), r = s % 60; return m ? `${m}m ${String(r).padStart(2, "0")}s` : `${r}s`; }
+    const units = [["y", 31_557_600], ["mo", 2_629_800], ["w", 604_800], ["d", 86_400], ["h", 3_600], ["m", 60]];
+    const i = units.findIndex(([, n]) => s >= n);
+    const [u1, n1] = units[i], [u2, n2] = units[i + 1];
+    const a = Math.floor(s / n1), b = Math.floor((s - a * n1) / n2);
+    return b ? `${a}${u1} ${u2 === "m" ? String(b).padStart(2, "0") : b}${u2}` : `${a}${u1}`;
   };
   const clock = (ts) => (ts ? new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "");
   const human = (t) => { const s = String(t || "").replace(/_/g, " "); return s.charAt(0).toUpperCase() + s.slice(1); };
@@ -1565,7 +1569,7 @@
   };
   const LANG = { Python: "#3572A5", JavaScript: "#f1e05a", TypeScript: "#3178c6", HTML: "#e34c26", CSS: "#663399", Shell: "#89e051", Dockerfile: "#384d54", Makefile: "#427819", Jupyter: "#DA5B0B", Go: "#00ADD8", Rust: "#dea584", Java: "#b07219" };
   const langColor = (n) => LANG[n] || `hsl(${[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % 360} 55% 55%)`;
-  const ago = (iso) => { const s = (Date.now() - new Date(iso).getTime()) / 1000; if (s < 60) return "just now"; if (s < 3600) return `${Math.round(s / 60)} min ago`; if (s < 86400) return `${Math.round(s / 3600)} h ago`; return `${Math.round(s / 86400)} days ago`; };
+  const ago = (iso) => { const s = (Date.now() - new Date(iso).getTime()) / 1000; if (s < 60) return "just now"; if (s < 3600) return `${Math.round(s / 60)} min ago`; const n = (v, u) => `${v} ${u}${v === 1 ? "" : "s"} ago`; if (s < 86400) return n(Math.round(s / 3600), "hour"); if (s < 604_800) return n(Math.round(s / 86400), "day"); if (s < 2_629_800) return n(Math.round(s / 604_800), "week"); if (s < 31_557_600) return n(Math.round(s / 2_629_800), "month"); return n(Math.round(s / 31_557_600), "year"); };
   const fmtN = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n ?? 0));
   async function gh(path, html) {
     const key = `fr-gh:${repoSlug}:${path}`;
