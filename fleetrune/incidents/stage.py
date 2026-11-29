@@ -17,6 +17,7 @@ DRIVING_MIN_EVENTS = 3
 DRIVING_QUIET_RESOLVE_MS = 10 * 60_000
 ESCALATE_IF_MOVING_MS = 90_000
 STOPPED_MITIGATE_MS = 45_000
+REOPEN_WINDOW_MS = 3 * 60_000
 SCHOOL_TOLERANCE_KMH = 5
 SCHOOL_PERSIST_MS = 5_000
 HEALTH_FAMILIES = ("engine_thermal", "oil", "ev_battery", "electrical")
@@ -42,6 +43,8 @@ class Incident:
     ttt_s: float | None = None
     eta_failure_ts: int | None = None
     corroborated: bool = False
+    merge_seen: bool = False
+    prevented_counted: bool = False
     raw_event_count: int = 0
     evidence: list[dict] = field(default_factory=list)
     trace: list = field(default_factory=list)
@@ -172,7 +175,9 @@ class IncidentStage(Stage):
         if inc.status == "resolved":
             self.open.pop((inc.vehicle_id, inc.family), None)
             self.closed.append(inc)
-            if inc.family in HEALTH_FAMILIES and inc.failure_ts is None and inc.first_warning_ts:
+            if (inc.family in HEALTH_FAMILIES and inc.failure_ts is None and inc.first_warning_ts
+                    and not inc.prevented_counted):
+                inc.prevented_counted = True
                 self.prevented += 1
         return outs
 
@@ -183,6 +188,10 @@ class IncidentStage(Stage):
         if inc:
             return inc, False
         ts = int(msg.get("ts", now))
+        if family in HEALTH_FAMILIES:
+            inc = self._reopen(key, ts)
+            if inc:
+                return inc, False
         inc = Incident(incident_id=stable_id(vid, family, ts), vehicle_id=vid, family=family, opened_ts=ts,
                        driver_id=msg.get("driver_id"), powertrain=msg.get("powertrain"),
                        lat=float(msg.get("lat", 0) or 0), lon=float(msg.get("lon", 0) or 0))
@@ -190,6 +199,17 @@ class IncidentStage(Stage):
         self.opened += 1
         self.by_family[family] = self.by_family.get(family, 0) + 1
         return inc, True
+
+    def _reopen(self, key: tuple[str, str], ts: int) -> Incident | None:
+        for inc in reversed(self.closed):
+            recent = inc.resolved_ts is not None and 0 <= ts - inc.resolved_ts <= REOPEN_WINDOW_MS
+            if (inc.vehicle_id, inc.family) == key and recent:
+                self.closed.remove(inc)
+                inc.status = "escalated" if inc.failure_ts else "open"
+                inc.resolved_ts = None
+                self.open[key] = inc
+                return inc
+        return None
 
     @staticmethod
     def _evidence(inc: Incident, msg: dict, kind: str, detail: str) -> None:
@@ -320,6 +340,9 @@ class IncidentStage(Stage):
             if inc.failure_ts is None:
                 inc.failure_ts = int(msg["ts"])
                 self.failures += 1
+                if inc.prevented_counted:
+                    inc.prevented_counted = False
+                    self.prevented -= 1
                 if inc.lead_time_s:
                     self.lead_times.append(inc.lead_time_s)
             inc.severity = 3
@@ -380,11 +403,12 @@ class IncidentStage(Stage):
         sig = msg.get("signal") or msg.get("field") or msg.get("field_source_b") or ""
         fam = SIGNAL_FAMILY.get(sig) or DTC.family(msg.get("dtc_code", "")) or ""
         inc = self.open.get((msg["vehicle_id"], fam))
-        if not inc or inc.corroborated:
+        if not inc or inc.merge_seen:
             return []
-        inc.corroborated = True
+        first = not inc.corroborated
+        inc.corroborated = inc.merge_seen = True
         self._evidence(inc, msg, "merged_context", "Prediction and threshold rule agree (Merge)")
-        return self._emit(inc, now, "corroborated (merge)")
+        return self._emit(inc, now, "corroborated (merge)" if first else "merge confirms threshold rule")
 
     def _on_geofence(self, msg: dict, now: int) -> list[Out]:
         vid = msg["vehicle_id"]

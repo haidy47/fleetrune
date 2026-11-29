@@ -122,3 +122,32 @@ def test_compression_kpi(warm):
     kpi = [k for k in pipe.log["incidents"] if k.get("record") == "kpi"][-1]
     assert kpi["incidents_opened"] >= 3
     assert kpi["raw_events"] > kpi["incidents_opened"]
+
+
+def test_merge_corroboration_is_visible_even_after_the_threshold_rule(warm):
+    pipe, sim, t = warm
+    vid = inject(pipe, "compound", t)
+    pipe.run(t, 900)
+    assert pipe.log["context"], "fr-merge should have joined prediction + threshold alert"
+    final = [r for r in incidents(pipe) if r["vehicle_id"] == vid and r["family"] == "engine_thermal"][-1]
+    kinds = [e["type"] for e in final["evidence"]]
+    assert final["corroborated"] and "threshold_alert" in kinds
+    assert kinds.count("merged_context") == 1
+    merged = next(e for e in final["evidence"] if e["type"] == "merged_context")
+    assert "fr-merge" in merged["via"]
+
+
+@pytest.mark.parametrize("seed", [8, 11, 14])
+def test_one_oil_leak_is_one_incident_and_counted_once(seed):
+    pipe, sim = build(Settings(fleet_size=16, seed=seed, time_scale=2.0))
+    t = pipe.run(T0, 30)
+    vid = inject(pipe, "oil_leak", t)
+    pipe.run(t, 900)
+    oil = {r["incident_id"] for r in incidents(pipe) if r["vehicle_id"] == vid and r["family"] == "oil"}
+    assert len(oil) == 1, f"one leak opened {len(oil)} incidents"
+    wos = {d["work_order"]["wo_id"] for d in pipe.log["dispatch"]
+           if d["vehicle_id"] == vid and d["channel"] == "maintenance"}
+    assert len(wos) == 1
+    kpi = [k for k in pipe.log["incidents"] if k.get("record") == "kpi"][-1]
+    assert kpi["failures_prevented"] + kpi["failures_occurred"] <= len(
+        {r["incident_id"] for r in incidents(pipe) if r["family"] in ("engine_thermal", "oil", "ev_battery")})
