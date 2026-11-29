@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fleetrune/dispatch",
+  "title": "dispatch",
+  "type": "object",
+  "required": [
+    "dispatch_id",
+    "incident_id",
+    "channel",
+    "vehicle_id",
+    "ts",
+    "text"
+  ],
+  "properties": {
+    "dispatch_id": {
+      "type": "string"
+    },
+    "incident_id": {
+      "type": "string"
+    },
+    "channel": {
+      "enum": [
+        "driver",
+        "maintenance",
+        "ops"
+      ]
+    },
+    "vehicle_id": {
+      "type": "string"
+    },
+    "ts": {
+      "type": "integer"
+    },
+    "text": {
+      "type": "string"
+    },
+    "action_code": {
+      "type": "string"
+    },
+    "work_order": {
+      "type": "object",
+      "required": [
+        "wo_id",
+        "priority",
+        "component"
+      ]
+    },
+    "_trace": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "s",
+          "out"
+        ],
+        "properties": {
+          "s": {
+            "type": "string"
+          },
+          "out": {
+            "type": "integer"
+          },
+          "in": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}

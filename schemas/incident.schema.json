@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fleetrune/incident",
+  "title": "incident",
+  "type": "object",
+  "required": [
+    "record",
+    "incident_id",
+    "version",
+    "vehicle_id",
+    "family",
+    "severity",
+    "status",
+    "action",
+    "opened_ts",
+    "evidence"
+  ],
+  "properties": {
+    "record": {
+      "const": "incident"
+    },
+    "incident_id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "vehicle_id": {
+      "type": "string"
+    },
+    "family": {
+      "enum": [
+        "engine_thermal",
+        "oil",
+        "ev_battery",
+        "energy",
+        "driving",
+        "compliance",
+        "electrical",
+        "other"
+      ]
+    },
+    "severity": {
+      "enum": [
+        "info",
+        "warning",
+        "critical"
+      ]
+    },
+    "status": {
+      "enum": [
+        "open",
+        "escalated",
+        "mitigated",
+        "resolved"
+      ]
+    },
+    "action": {
+      "type": "string"
+    },
+    "driver_notice": {
+      "type": "string"
+    },
+    "opened_ts": {
+      "type": "integer"
+    },
+    "updated_ts": {
+      "type": "integer"
+    },
+    "ttt_s": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "lead_time_s": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "corroborated": {
+      "type": "boolean"
+    },
+    "raw_event_count": {
+      "type": "integer"
+    },
+    "evidence": {
+      "type": "array"
+    },
+    "nearest_service": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "_trace": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "s",
+          "out"
+        ],
+        "properties": {
+          "s": {
+            "type": "string"
+          },
+          "out": {
+            "type": "integer"
+          },
+          "in": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}

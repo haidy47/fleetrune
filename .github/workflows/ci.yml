@@ -20,6 +20,8 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: ruff check .
       - run: pytest -q
+      - name: Offline replay of every scenario
+        run: python -m fleetrune.syncpipe 20
 
   docker:
     runs-on: ubuntu-latest

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fleetrune/kpi",
+  "title": "kpi",
+  "type": "object",
+  "required": [
+    "record",
+    "ts",
+    "raw_events",
+    "incidents_opened"
+  ],
+  "properties": {
+    "record": {
+      "const": "kpi"
+    },
+    "ts": {
+      "type": "integer"
+    },
+    "raw_events": {
+      "type": "integer"
+    },
+    "incidents_opened": {
+      "type": "integer"
+    },
+    "_trace": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "s",
+          "out"
+        ],
+        "properties": {
+          "s": {
+            "type": "string"
+          },
+          "out": {
+            "type": "integer"
+          },
+          "in": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}
