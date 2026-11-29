@@ -219,7 +219,7 @@
   }
 
   function connect() {
-    const es = new EventSource("/api/stream");
+    const es = new EventSource("api/stream");
     es.addEventListener("snapshot", (e) => { $("conn").className = "pill on"; $("conn").textContent = "LIVE"; apply(JSON.parse(e.data), true); });
     es.addEventListener("delta", (e) => apply(JSON.parse(e.data), false));
     es.onerror = () => { $("conn").className = "pill off"; $("conn").textContent = "reconnecting…"; };
@@ -230,11 +230,11 @@
     try {
       const headers = { "Content-Type": "application/json" };
       if (state.token) headers["X-Control-Token"] = state.token;
-      let r = await fetch("/api/scenario", { method: "POST", headers, body: JSON.stringify(body) });
+      let r = await fetch("api/scenario", { method: "POST", headers, body: JSON.stringify(body) });
       if (r.status === 401) {
         const t = prompt("Control token (set as CONTROL_TOKEN on fr-dash):");
         if (t) { state.token = t; try { localStorage.setItem("fr-token", t); } catch (_) { /* ignore */ }
-          headers["X-Control-Token"] = t; r = await fetch("/api/scenario", { method: "POST", headers, body: JSON.stringify(body) }); }
+          headers["X-Control-Token"] = t; r = await fetch("api/scenario", { method: "POST", headers, body: JSON.stringify(body) }); }
       }
       if (!r.ok) addAck({ ok: false, error: (await r.json().catch(() => ({}))).detail || `HTTP ${r.status}` });
     } catch (err) {
@@ -245,7 +245,7 @@
   }
 
   // ------------------------------------------------------------------ boot
-  fetch("/api/config").then((r) => r.json()).then((cfg) => {
+  fetch("api/config").then((r) => r.json()).then((cfg) => {
     $("ctl-topic").textContent = cfg.control_topic;
     $("attrib").textContent = cfg.attribution;
     for (const r of cfg.routes) L.polyline(r.points, { color: "#2a3b4f", weight: 3, opacity: 0.8 }).addTo(map);
