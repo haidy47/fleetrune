@@ -80,14 +80,6 @@
   <div class="gauge t-go"><span class="g-val" id="k-health">–</span><span class="g-meter" aria-hidden="true"><i id="k-health-bar"></i></span><span class="g-label"><svg class="g-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg>fleet health</span><span class="g-note" id="k-driver">–</span><svg class="g-trend" id="t-health" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"></svg></div>
 </section>
 
-<section class="pipeline" aria-label="Pipeline health">
-  <div class="pl-head">
-    <h2>Pipeline on Condense</h2>
-    <span class="topic">Each stage is its own app on Kafka. Times come from the trace each message carries.</span>
-    <p class="pl-rate"><span class="throughput"><b id="rate">0</b> msg/s</span> <span class="throughput" title="End-to-end latency from the simulator to this page"><b id="p50">–</b> median, <b id="p95">–</b> p95</span></p>
-  </div>
-  <ol id="pipeline" class="pl"></ol>
-</section>
 
 <main class="board">
   <section class="map-panel" aria-label="Fleet map">
@@ -240,6 +232,16 @@
   </section>
 </main>
 
+<section class="pipeline" aria-label="Pipeline health">
+  <div class="pl-head">
+    <h2>Pipeline on Condense</h2>
+    <span class="topic">Each box is its own app on Condense. Each line is a Kafka topic, drawn from the stage that writes it to the stage that reads it. Times come from the trace each message carries.</span>
+    <ul class="pl-legend" aria-label="Stage roles"><li class="r-src">Source</li><li class="r-prep">Prepare</li><li class="r-det">Detect</li><li class="r-dec">Decide</li><li class="r-show">Show</li></ul>
+    <p class="pl-rate"><span class="throughput"><b id="rate">0</b> msg/s</span> <span class="throughput" title="End-to-end latency from the simulator to this page"><b id="p50">–</b> median, <b id="p95">–</b> p95</span></p>
+  </div>
+  <div class="pl" id="pl-scroll"><div id="pipeline" class="pl-grid" role="list" aria-label="Pipeline stages and the topics between them"></div></div>
+</section>
+
 <main id="project" class="project" hidden aria-label="Project on GitHub"></main>
 
 <aside id="drawer" class="drawer" role="dialog" aria-modal="false" aria-labelledby="dr-title" hidden>
@@ -271,7 +273,7 @@
 
 <footer class="foot">
   <span id="attrib"></span>
-  <span>Every vehicle, driver, zone and event is synthetic. Press <kbd>?</kbd> for shortcuts.</span>
+  <span>Press <kbd>?</kbd> for keyboard shortcuts.</span>
 </footer>
 
 <script src="static/vendor/leaflet/leaflet.js"></script>

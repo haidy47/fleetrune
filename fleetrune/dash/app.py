@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .. import geo, logs
 from ..bus import Bus, MemoryBus, make_bus
-from ..config import Settings
+from ..config import TOPICS, Settings
 from ..runtime import TRACE_KEY, now_ms
 from ..sim.stage import SCENARIOS
 
@@ -364,6 +364,7 @@ def create_app(settings: Settings, bus: Bus, state: DashState) -> FastAPI:
             "scenarios": list(SCENARIOS),
             "control_token_required": token is not None,
             "github_repo": repo,
+            "topics": {k: settings.topic(k) for k in TOPICS if k != "dlq"},
             "zones": [
                 {"id": z.id, "name": z.name, "type": z.type, "shape": z.shape, "center": z.center,
                  "radius_m": z.radius_m, "polygon": z.polygon, "rule": z.rule,

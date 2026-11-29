@@ -1145,46 +1145,144 @@
     "fr-incidents": "Turns detections into incidents, decides who to tell, and tracks the outcome.",
     "fr-dash": "This page. Reads incidents, dispatch and positions from Kafka.",
   };
-  const PIPE_COLS = [["fr-sim"], ["fr-normalise"], ["fr-enricher"], ["fr-router"], ["fr-thermal", "fr-geofence"], ["fr-merge"], ["fr-incidents"], ["fr-dash"]];
+  const PIPE_PLACE = {
+    "fr-sim": [1, 0], "fr-normalise": [2, 0], "fr-enricher": [3, 0], "fr-router": [4, 1], "fr-thermal": [4, 3],
+    "fr-geofence": [4, 4], "fr-merge": [5, 2], "fr-incidents": [6, 0], "fr-dash": [7, 0],
+  };
+  const PIPE_EDGES = [
+    { from: "fr-sim", to: "fr-normalise", t: ["vendor"], ms: true, b: "Raw CAN-style frames from the simulated vehicles, in the vendor's own field names." },
+    { from: "fr-normalise", to: "fr-enricher", t: ["telemetry"], ms: true, b: "Validated readings in one schema." },
+    { from: "fr-enricher", to: "fr-router", t: ["events"], ms: true, b: "Events the enricher detected: harsh driving, overspeed and health trends with a forecast." },
+    { from: "fr-enricher", to: "fr-thermal", t: ["enriched"], ms: true, b: "Every enriched reading. The threshold rule watches coolant, battery pack and oil pressure." },
+    { from: "fr-enricher", to: "fr-geofence", t: ["enriched"], ms: true, b: "Every enriched reading with its position, checked against the zones." },
+    { from: "fr-router", to: "fr-merge", t: ["health"], b: "Health predictions. Merge holds each one until the threshold rule agrees, so the wait here is deliberate." },
+    { from: "fr-router", to: "fr-incidents", t: ["safety", "health"], b: "Safety events go straight to the incident engine, and so do health predictions, so a warning never waits for Merge." },
+    { from: "fr-thermal", to: "fr-merge", t: ["thermal"], b: "Threshold alerts, used to confirm a matching prediction." },
+    { from: "fr-thermal", to: "fr-incidents", t: ["thermal"], b: "Threshold alerts also reach the incident engine on their own." },
+    { from: "fr-geofence", to: "fr-incidents", t: ["geofence"], b: "Zone entries, exits and rule breaches." },
+    { from: "fr-merge", to: "fr-incidents", t: ["context"], b: "A prediction confirmed by the threshold rule. The incident is marked as confirmed." },
+    { from: "fr-incidents", to: "fr-dash", t: ["incidents"], b: "Incident versions, KPI records and the messages sent to drivers, workshops and ops." },
+  ];
+  const PIPE_LANES = {
+    top: { t: ["enriched"], label: "enriched", h: "Live readings", b: "Every enriched reading also goes straight to the incident engine, for vehicle context, and to this page, for the map and the fleet list." },
+    bottom: { t: ["dispatch", "control"], label: "ops, back to the simulator", h: "Feedback loop", b: "Driver notices from the incident engine go back to the simulator, so simulated drivers slow down, stop or head to a charger. Scenario commands from this page travel the same way." },
+    dash: { t: ["control", "dispatch"], label: "commands, acks", h: "Two-way with the simulator", b: "This page sends scenario commands and ops actions (Take it, Release, notes) to the ops topic. The simulator answers each command with an acknowledgement, and ops actions are read back here so every viewer sees them." },
+  };
+  const PIPE_ROLE = { "fr-sim": "r-src", "fr-normalise": "r-prep", "fr-enricher": "r-prep", "fr-router": "r-det", "fr-thermal": "r-det",
+    "fr-geofence": "r-det", "fr-merge": "r-dec", "fr-incidents": "r-dec", "fr-dash": "r-show" };
+  let pipeTopics = {};
+  const topicName = (k) => pipeTopics[k] || k;
   function stageNode(p) {
     const t = now();
     const age = p?.last_seen_ms ? Math.max(0, (t - p.last_seen_ms) / 1000) : null;
     const st = age == null ? "idle" : age < 15 ? "ok" : age < 90 ? "warn" : "idle";
     const busy = p && p.rate >= 1;
     const main = busy ? `${p.rate.toFixed(p.rate < 10 ? 1 : 0)} msg/s` : age != null ? `seen ${fmtDur(age)} ago` : "waiting for an alert";
-    const proc = p?.p50_proc_ms != null ? `${fmtMs(p.p50_proc_ms)} in stage` : "";
+    const proc = p?.p50_proc_ms != null ? (p.p50_proc_ms < 1 ? "under 1 ms in stage" : `${fmtMs(p.p50_proc_ms)} in stage`) : "";
     const status = st === "ok" ? (busy ? `Running, ${p.rate.toFixed(1)} messages a second` : `Active, last message ${fmtDur(age)} ago`)
       : st === "warn" ? `Quiet, last message ${fmtDur(age)} ago` : age != null ? `Idle, last message ${fmtDur(age)} ago` : "Not seen yet. It only handles alerts, so it wakes when one arrives.";
     const facts = [
-      p?.p50_proc_ms != null ? `Median time inside the stage: ${fmtMs(p.p50_proc_ms)}.` : "",
+      p?.p50_proc_ms != null ? `Median time inside the stage: ${p.p50_proc_ms < 1 ? "under 1 ms" : fmtMs(p.p50_proc_ms)}.` : "",
       p?.p50_transit_ms != null ? `Median hop from the previous stage over Kafka: ${fmtMs(p.p50_transit_ms)}.` : "",
     ].filter(Boolean).join(" ");
     const tip = [{ h: STAGE_LABEL[p?.stage] || p?.stage, t: status, b: `${STAGE_INFO[p?.stage] || ""}${facts ? ` ${facts}` : ""}` }];
     return `<div class="stage st-${st}" tabindex="0" data-stage="${esc(p?.stage)}" aria-describedby="pin-tip" data-tip="${esc(JSON.stringify(tip))}"><i></i><b>${esc(STAGE_LABEL[p?.stage] || p?.stage)}</b><span>${esc(main)}</span>${proc ? `<em>${esc(proc)}</em>` : ""}</div>`;
   }
   let pipeSig = "";
+  const stageAge = (p) => (p?.last_seen_ms ? (now() - p.last_seen_ms) / 1000 : Infinity);
+  function wireTip(h, from, to, topics, body, ms) {
+    const names = [...new Set(topics.map(topicName))].join(" and ");
+    return esc(JSON.stringify([{ h, t: `${from} to ${to}, on ${names}`, b: `${body}${ms != null ? ` Median hop: ${fmtMs(ms)}.` : ""}` }]));
+  }
   function drawPipeline() {
     const by = Object.fromEntries((state.pipeline || []).map((p) => [p.stage, p]));
     if (!state.pipeline?.length) return;
-    const html = PIPE_COLS.map((col, k) => {
-      const transit = col.map((s) => by[s]?.p50_transit_ms).filter((x) => x != null);
-      const best = transit.length ? Math.min(...transit) : null;
-      const held = best != null && best > 5000;
-      const label = best == null ? "" : held ? "held" : fmtMs(best);
-      const linkTip = best == null ? null : held
-        ? { h: "Held to pair", t: `Median wait ${fmtMs(best)}`, b: "Merge holds a prediction until the matching threshold rule fires, so this is a deliberate wait, not network delay." }
-        : { h: "Kafka hop", t: `Median ${fmtMs(best)}`, b: `Time for a message to travel from the previous stage to ${col.map((x) => STAGE_LABEL[x]).join(" and ")} through the topic.` };
-      const tip = linkTip ? ` tabindex="0" data-link="${k}" aria-describedby="pin-tip" data-tip="${esc(JSON.stringify([linkTip]))}"` : "";
-      const link = k ? `<span class="link${held ? " held" : ""}"${tip}><i></i><small>${label}</small></span>` : "";
-      const nodes = col.map((s) => stageNode(by[s] || { stage: s })).join("");
-      return `<li class="col">${link}${col.length > 1 ? `<div class="branch">${nodes}</div>` : nodes}</li>`;
+    const nodes = Object.entries(PIPE_PLACE).map(([s, [c, r]]) =>
+      stageNode(by[s] || { stage: s }).replace('<div class="stage', `<div role="listitem" style="grid-column:${c};${r ? `grid-row:${r}` : ""}" class="${PIPE_ROLE[s]} ${r ? "" : "span "}stage`)).join("");
+    const labels = PIPE_EDGES.map((e, k) => {
+      const ms = e.ms ? by[e.to]?.p50_transit_ms : null;
+      const tip = wireTip("Kafka topic", STAGE_LABEL[e.from], STAGE_LABEL[e.to], e.t, e.b, ms);
+      return `<span class="wire" tabindex="0" data-link="${k}" aria-describedby="pin-tip" data-tip="${tip}">${esc(e.t.join(", "))}${ms != null ? `<small>${esc(fmtMs(ms))}</small>` : ""}</span>`;
+    }).join("") + Object.entries(PIPE_LANES).map(([k, l]) => {
+      const tip = esc(JSON.stringify([{ h: l.h, t: `On ${[...new Set(l.t.map(topicName))].join(" and ")}`, b: l.b }]));
+      return `<span class="wire lane-l" tabindex="0" data-link="${k}" aria-describedby="pin-tip" data-tip="${tip}">${esc(l.label)}</span>`;
     }).join("");
-    if (html === pipeSig) return;
-    pipeSig = html;
+    const live = PIPE_EDGES.map((e) => (stageAge(by[e.from]) < 15 && stageAge(by[e.to]) < 15 ? 1 : 0)).join("");
+    const html = `${nodes}${labels}`;
+    const sig = html + live;
+    if (sig === pipeSig) return;
+    pipeSig = sig;
     const hover = tipFor && $("pipeline").contains(tipFor) ? (tipFor.dataset.stage ? `[data-stage="${tipFor.dataset.stage}"]` : `[data-link="${tipFor.dataset.link}"]`) : null;
-    $("pipeline").innerHTML = html;
+    $("pipeline").innerHTML = `<svg class="pl-wires" aria-hidden="true"></svg>${html}`;
+    pipeLive = { by, live };
+    drawWires();
     if (hover) { const el = $("pipeline").querySelector(hover); if (el) showTip(el); else hideTip(); }
   }
+  let pipeLive = { by: {}, live: "" };
+  function roundPath(pts, r = 8) {
+    let d = `M${pts[0][0]},${pts[0][1]}`;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
+      const r1 = Math.min(r, Math.hypot(x1 - x0, y1 - y0) / 2, Math.hypot(x2 - x1, y2 - y1) / 2);
+      const ax = x1 - Math.sign(x1 - x0) * r1, ay = y1 - Math.sign(y1 - y0) * r1;
+      const bx = x1 + Math.sign(x2 - x1) * r1, by = y1 + Math.sign(y2 - y1) * r1;
+      d += ` L${ax},${ay} Q${x1},${y1} ${bx},${by}`;
+    }
+    const [lx, ly] = pts[pts.length - 1];
+    return `${d} L${lx},${ly}`;
+  }
+  function drawWires() {
+    const grid = $("pipeline"), svg = grid.querySelector(".pl-wires");
+    if (!svg) return;
+    const g = grid.getBoundingClientRect();
+    if (!g.width) return;
+    const box = {};
+    grid.querySelectorAll(".stage").forEach((el) => {
+      const r = el.getBoundingClientRect();
+      box[el.dataset.stage] = { l: r.left - g.left, r: r.right - g.left, t: r.top - g.top, b: r.bottom - g.top, cx: (r.left + r.right) / 2 - g.left, cy: (r.top + r.bottom) / 2 - g.top };
+    });
+    const labels = grid.querySelectorAll(".wire");
+    const place = (el, x, y) => { if (el) { el.style.left = `${x}px`; el.style.top = `${y}px`; } };
+    const paths = [];
+    const flowOn = (k) => pipeLive.live[k] === "1";
+    const ARRIVE = { "fr-router>fr-incidents": -16, "fr-merge>fr-incidents": -6, "fr-thermal>fr-incidents": 6, "fr-geofence>fr-incidents": 16,
+      "fr-router>fr-merge": -7, "fr-thermal>fr-merge": 7 };
+    const mg = box["fr-merge"];
+    PIPE_EDGES.forEach((e, k) => {
+      const a = box[e.from], b = box[e.to];
+      if (!a || !b) return;
+      const off = ARRIVE[`${e.from}>${e.to}`] || 0;
+      const x1 = a.r + 1, y1 = a.cy, x2 = b.l - 7, y2 = b.cy + off;
+      const skip = mg && PIPE_PLACE[e.to][0] - PIPE_PLACE[e.from][0] > 1;
+      const sx = skip ? mg.r + 12 : x1;
+      const dx = Math.max(20, (x2 - sx) * 0.5);
+      const curve = Math.abs(y2 - y1) < 1 ? ` L${x2},${y2}` : ` C${sx + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`;
+      const d = `M${x1},${y1}${skip ? ` L${sx},${y1}` : ""}${curve}`;
+      paths.push(`<path d="${d}" marker-end="url(#pl-arrow)"/>`);
+      if (flowOn(k)) paths.push(`<path class="flow${e.to === "fr-merge" ? " hot" : ""}" d="${d}"/>`);
+      if (skip) place(labels[k], mg.cx, y1);
+      else place(labels[k], (x1 + x2) / 2, (y1 + y2) / 2);
+    });
+    const top = 12, bot = g.height - 13;
+    const en = box["fr-enricher"], inc = box["fr-incidents"], da = box["fr-dash"], sim = box["fr-sim"];
+    if (en && inc && da && sim) {
+      const ex = en.cx, ix = inc.cx - 14, dx = da.cx;
+      paths.push(`<path class="lane" d="${roundPath([[ex, en.t - 1], [ex, top], [ix, top], [ix, inc.t - 7]])}" marker-end="url(#pl-arrow)"/>`);
+      paths.push(`<path class="lane" d="${roundPath([[ix - 10, top], [dx, top], [dx, da.t - 7]])}" marker-end="url(#pl-arrow)"/>`);
+      const sx = sim.cx;
+      paths.push(`<path class="lane" d="${roundPath([[ix, inc.b + 1], [ix, bot], [sx, bot], [sx, sim.b + 7]])}" marker-end="url(#pl-arrow)"/>`);
+      paths.push(`<path class="lane" d="${roundPath([[dx, da.b + 7], [dx, bot], [ix + 9, bot]])}" marker-start="url(#pl-arrow)" marker-end="url(#pl-arrow)"/>`);
+      paths.push(`<path class="lane" d="M${ix + 3},${bot} L${ix - 8},${bot}"/>`);
+      const n = PIPE_EDGES.length;
+      place(labels[n], (ex + ix) / 2, top);
+      place(labels[n + 1], (sx + ix) / 2, bot);
+      place(labels[n + 2], (ix + dx) / 2, bot);
+    }
+    svg.setAttribute("viewBox", `0 0 ${g.width} ${g.height}`);
+    svg.innerHTML = `<defs><marker id="pl-arrow" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L8,4 L0,8 z"/></marker></defs>${paths.join("")}`;
+  }
+  const bezierY = (y1, y2, t) => y1 + (y2 - y1) * (3 * t * t - 2 * t * t * t);
+  if (window.ResizeObserver) new ResizeObserver(() => drawWires()).observe($("pipeline"));
 
   // ------------------------------------------------------------------ authenticated POST
   async function post(path, body) {
@@ -1281,7 +1379,7 @@
     tipFor = pin;
   }
   function hideTip() { tipEl.hidden = true; tipFor = null; }
-  const TIP_SEL = ".pin, .stage[data-tip], .link[data-tip]";
+  const TIP_SEL = ".pin, .stage[data-tip], .wire[data-tip]";
   document.addEventListener("pointerover", (e) => { const p = e.target.closest?.(TIP_SEL); if (p) { if (p !== tipFor) showTip(p); } else if (tipFor && !e.target.closest?.(".pin-tip")) hideTip(); });
   document.addEventListener("focusin", (e) => { const p = e.target.closest?.(TIP_SEL); if (p) showTip(p); else if (tipFor) hideTip(); });
   document.addEventListener("click", (e) => {
@@ -1728,6 +1826,9 @@
     $("attrib").textContent = cfg.attribution;
     state.zones = cfg.zones || [];
     repoSlug = cfg.github_repo || "";
+    pipeTopics = cfg.topics || {};
+    pipeSig = "";
+    drawPipeline();
     if (!repoSlug) $("view-toggle").hidden = true;
     if (location.hash === "#repo") showView("repo", true);
     const bounds = L.latLngBounds([]);
