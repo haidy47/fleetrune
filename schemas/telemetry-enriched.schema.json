@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fleetrune/telemetry-enriched",
+  "title": "telemetry-enriched",
+  "type": "object",
+  "required": [
+    "vehicle_id",
+    "ts",
+    "lat",
+    "lon",
+    "speed_kmh",
+    "accel_mps2",
+    "driver_score",
+    "health_score",
+    "forecast_ttt_s"
+  ],
+  "properties": {
+    "vehicle_id": {
+      "type": "string"
+    },
+    "ts": {
+      "type": "integer"
+    },
+    "lat": {
+      "type": "number",
+      "minimum": -90,
+      "maximum": 90
+    },
+    "lon": {
+      "type": "number",
+      "minimum": -180,
+      "maximum": 180
+    },
+    "speed_kmh": {
+      "type": "number"
+    },
+    "heading_deg": {
+      "type": "number"
+    },
+    "odometer_km": {
+      "type": "number"
+    },
+    "rpm": {
+      "type": "number"
+    },
+    "coolant_c": {
+      "type": "number"
+    },
+    "oil_bar": {
+      "type": "number"
+    },
+    "battery_v": {
+      "type": "number"
+    },
+    "energy_pct": {
+      "type": "number"
+    },
+    "pack_c": {
+      "type": "number"
+    },
+    "hv_v": {
+      "type": "number"
+    },
+    "dtc": {
+      "type": "string"
+    },
+    "driver_id": {
+      "type": "string"
+    },
+    "vehicle_class": {
+      "enum": [
+        "HGV",
+        "LCV"
+      ]
+    },
+    "powertrain": {
+      "enum": [
+        "ICE",
+        "EV"
+      ]
+    },
+    "route_id": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "source": {
+      "type": "string"
+    },
+    "accel_mps2": {
+      "type": "number"
+    },
+    "driver_score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "health_score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "forecast_signal": {
+      "type": "string"
+    },
+    "forecast_ttt_s": {
+      "type": "number"
+    },
+    "dtc_count": {
+      "type": "integer"
+    },
+    "range_km": {
+      "type": "number"
+    },
+    "_trace": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "s",
+          "out"
+        ],
+        "properties": {
+          "s": {
+            "type": "string"
+          },
+          "out": {
+            "type": "integer"
+          },
+          "in": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}

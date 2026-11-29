@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fleetrune/event",
+  "title": "event",
+  "type": "object",
+  "required": [
+    "event_id",
+    "type",
+    "kind",
+    "severity",
+    "vehicle_id",
+    "ts",
+    "detail"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string"
+    },
+    "type": {
+      "enum": [
+        "harsh_brake",
+        "harsh_accel",
+        "overspeed",
+        "dtc_raised",
+        "dtc_cleared",
+        "predictive_warning",
+        "predictive_cleared",
+        "low_energy"
+      ]
+    },
+    "kind": {
+      "enum": [
+        "safety",
+        "health"
+      ]
+    },
+    "severity": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "vehicle_id": {
+      "type": "string"
+    },
+    "ts": {
+      "type": "integer"
+    },
+    "detail": {
+      "type": "string"
+    },
+    "forecast": {
+      "type": "object",
+      "required": [
+        "ttt_s",
+        "lo_s",
+        "slope_per_min",
+        "r2"
+      ]
+    },
+    "_trace": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "s",
+          "out"
+        ],
+        "properties": {
+          "s": {
+            "type": "string"
+          },
+          "out": {
+            "type": "integer"
+          },
+          "in": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}
