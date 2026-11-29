@@ -28,3 +28,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t fleetrune:ci .
+      - name: Smoke-test the image (local all-in-one mode, no Kafka)
+        run: |
+          docker run -d --name fr -e APP_ROLE=all -e BUS=memory -p 8080:8080 fleetrune:ci
+          for i in $(seq 1 30); do curl -fs localhost:8080/healthz && break; sleep 1; done
+          curl -fs localhost:8080/api/state | python3 -c "import json,sys; d=json.load(sys.stdin); assert len(d['vehicles'])>0, d"
+          docker logs fr | tail -20

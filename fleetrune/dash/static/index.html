@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fleetrune · Live Fleet Ops</title>
+  <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">◉</span>
+    <div>
+      <h1>Fleetrune</h1>
+      <p class="sub">Real-time fleet health, safety &amp; compliance · powered by Condense</p>
+    </div>
+  </div>
+  <div class="live">
+    <span id="conn" class="pill off">connecting…</span>
+    <span class="metric"><b id="rate">0</b> msg/s</span>
+    <span class="metric">e2e p50 <b id="p50">–</b> · p95 <b id="p95">–</b></span>
+  </div>
+</header>
+
+<section class="kpis" aria-label="Key indicators">
+  <div class="kpi"><span class="k-label">Vehicles live</span><span class="k-val" id="k-veh">0</span>
+    <span class="k-sub" id="k-veh-sub">ICE · EV</span></div>
+  <div class="kpi"><span class="k-label">Open incidents</span><span class="k-val" id="k-open">0</span>
+    <span class="k-sub" id="k-crit">0 critical</span></div>
+  <div class="kpi"><span class="k-label">Alert compression</span><span class="k-val" id="k-comp">–</span>
+    <span class="k-sub" id="k-comp-sub">raw detections → incidents</span></div>
+  <div class="kpi"><span class="k-label">Failures prevented</span><span class="k-val" id="k-prev">0</span>
+    <span class="k-sub" id="k-prev-sub">0 occurred</span></div>
+  <div class="kpi"><span class="k-label">Median warning ahead</span><span class="k-val" id="k-warn">–</span>
+    <span class="k-sub" id="k-lead">lead before fault code: –</span></div>
+  <div class="kpi"><span class="k-label">Fleet health</span><span class="k-val" id="k-health">–</span>
+    <span class="k-sub" id="k-driver">avg driver score –</span></div>
+</section>
+
+<main class="grid">
+  <section class="mapwrap" aria-label="Fleet map">
+    <div id="map"></div>
+    <div class="legend">
+      <span><i class="dot ok"></i>healthy</span><span><i class="dot warn"></i>warning</span>
+      <span><i class="dot crit"></i>critical</span><span><i class="sq ev"></i>EV</span>
+      <span><i class="zone school"></i>school zone</span><span><i class="zone noentry"></i>HGV no-entry</span>
+      <span><i class="zone bay"></i>service bay</span>
+    </div>
+  </section>
+
+  <section class="feed" aria-label="Incidents">
+    <div class="feed-head">
+      <h2>Incidents</h2>
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-filter="active">Active</button>
+        <button class="tab" data-filter="all">All</button>
+      </div>
+    </div>
+    <div id="incidents" class="cards"><p class="empty">No incidents yet. Inject a scenario below.</p></div>
+  </section>
+
+  <section class="panel control" aria-label="Scenario control">
+    <h2>Live scenario injection <small>→ <code id="ctl-topic">sim.control</code></small></h2>
+    <div id="scenarios" class="btns"></div>
+    <div class="btns sec">
+      <button id="reel" class="ghost">▶ Demo reel</button>
+      <button id="clear" class="ghost">Clear scenarios</button>
+    </div>
+    <ul id="acks" class="acks"></ul>
+  </section>
+
+  <section class="panel dispatch" aria-label="Dispatch">
+    <h2>Dispatch <small>driver · maintenance · ops</small></h2>
+    <ul id="dispatch" class="dlist"></ul>
+  </section>
+
+  <section class="panel drivers" aria-label="Driver coaching">
+    <h2>Driver coaching <small>lowest scores</small></h2>
+    <ol id="drivers" class="drv"></ol>
+  </section>
+
+  <section class="panel impact" aria-label="Impact">
+    <h2>Impact <small>assumptions are editable, not data</small></h2>
+    <label>Cost of one roadside breakdown (₹)
+      <input id="cost" type="number" value="85000" min="0" step="5000"></label>
+    <label>Downtime per breakdown (hours)
+      <input id="downtime" type="number" value="18" min="0" step="1"></label>
+    <div class="impact-out">
+      <div><span id="i-cost">₹0</span><small>estimated cost avoided</small></div>
+      <div><span id="i-hours">0 h</span><small>vehicle downtime avoided</small></div>
+      <div><span id="i-alerts">0</span><small>alerts not sent to humans</small></div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <span id="attrib"></span>
+  <span>Simulated data: every vehicle, driver, zone and event is synthetic.</span>
+</footer>
+
+<script src="/static/vendor/leaflet/leaflet.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
