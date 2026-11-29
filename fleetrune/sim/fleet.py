@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import bisect
+import math
 import random
 from dataclasses import dataclass, field
 
@@ -12,6 +13,7 @@ HGV_ROUTES = ("peenya__whitefield", "hoskote__peenya", "nelamangala__electronic_
 EV_ROUTES = ("electronic_city__hebbal", "yeshwanthpur__koramangala", "kengeri__kr_puram", "airport__majestic")
 CBD_ROUTES = ("kengeri__kr_puram", "yeshwanthpur__koramangala", "electronic_city__hebbal")
 
+ROUTE_END_DECEL = 1.5
 COOLANT_DTC_C = 110.0
 OIL_DTC_BAR = 1.0
 PACK_DTC_C = 58.0
@@ -89,6 +91,8 @@ class Vehicle:
     stopped_s: float = 0.0
     hold_until_ms: int = 0
     complies: bool = True
+    limp_at_ms: int | None = None
+    home_route_id: str | None = None
     scenarios: dict[str, Scenario] = field(default_factory=dict)
     active_dtc: set[str] = field(default_factory=set)
     lat: float = 0.0
@@ -102,6 +106,9 @@ class Vehicle:
     def scenario(self, name: str) -> Scenario | None:
         sc = self.scenarios.get(name)
         return sc if sc and not sc.ended else None
+
+    def remaining_m(self) -> float:
+        return (self.r.length - self.s) if self.direction > 0 else self.s
 
     def distance_to_next_zone(self, zone_type: str) -> float | None:
         best = None
@@ -142,6 +149,8 @@ class Vehicle:
                 target = min(target, 22 * KMH)
             if speeding:
                 target = max(target, 48 * KMH)
+        a_dt = ROUTE_END_DECEL * max(dt, 0.2)
+        target = min(target, max(0.5, a_dt * (math.sqrt(1 + 2 * self.remaining_m() / (a_dt * max(dt, 0.2))) - 1)))
 
         max_up, max_down = 1.0, -2.2
         if harsh and rng.random() < 0.04 * dt and self.speed > 8:
@@ -161,6 +170,9 @@ class Vehicle:
             self.direction *= -1
             self.dwell_s = rng.uniform(60, 180)
             self.speed = 0.0
+            if self.home_route_id and not any(not sc.ended for sc in self.scenarios.values()):
+                self.route_id, self.home_route_id = self.home_route_id, None
+                self.s, self.direction = 0.0, 1
         self.odometer_km += self.speed * dt / 1000
         self.lat, self.lon, hdg = r.locate(self.s)
         self.heading = hdg if self.direction > 0 else (hdg + 180) % 360
@@ -309,6 +321,8 @@ def place_before_zone(v: Vehicle, rid: str, zone_prefix: str, metres_before: flo
     marks = [d for d, zid in r.zone_marks if zid.startswith(zone_prefix)]
     if not marks:
         return False
+    if v.home_route_id is None:
+        v.home_route_id = v.route_id
     v.route_id = rid
     v.direction = 1
     v.s = max(0.0, marks[0] - metres_before)

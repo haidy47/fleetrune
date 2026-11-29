@@ -2,102 +2,276 @@
 <html lang="en">
 <head>
   <script>if (!location.pathname.endsWith("/")) location.replace(location.pathname + "/" + location.search + location.hash);</script>
+  <script>
+    (function () {
+      var p = null;
+      try { p = localStorage.getItem("fr-theme"); } catch (e) { /* storage blocked */ }
+      if (p !== "light" && p !== "dark" && p !== "system") p = "light";
+      var t = p === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : p;
+      document.documentElement.dataset.pref = p;
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fleetrune · Live Fleet Ops</title>
+  <meta name="color-scheme" content="dark light">
+  <title>Fleetrune live operations</title>
+  <link rel="preload" href="static/vendor/archivo/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="static/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="static/style.css">
 </head>
 <body>
-<header class="top">
+<header class="masthead">
   <div class="brand">
-    <span class="logo" aria-hidden="true">◉</span>
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M4 22 L13 22 L17 10 L21 22 L28 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="17" cy="10" r="3" fill="currentColor"/>
+    </svg>
     <div>
       <h1>Fleetrune</h1>
-      <p class="sub">Real-time fleet health, safety &amp; compliance · powered by Condense</p>
+      <p class="tagline">Live fleet health, safety and compliance for Bengaluru, streamed on Condense</p>
     </div>
   </div>
-  <div class="live">
-    <span id="conn" class="pill off">connecting…</span>
-    <span class="metric"><b id="rate">0</b> msg/s</span>
-    <span class="metric">e2e p50 <b id="p50">–</b> · p95 <b id="p95">–</b></span>
+  <button id="view-toggle" class="view-switch" type="button" role="switch" aria-checked="false" aria-label="Show the project on GitHub" title="Show the project on GitHub">
+    <span class="vs-knob" aria-hidden="true"></span>
+    <span class="vs-opt vs-home" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg></span>
+    <span class="vs-opt vs-gh" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></span>
+  </button>
+  <div class="status">
+    <div class="clock" role="timer" aria-label="Time in Bengaluru">
+      <svg class="dial" viewBox="0 0 100 100" aria-hidden="true">
+        <circle class="face" cx="50" cy="50" r="47"/>
+        <g class="nums"><text x="68.25" y="18.99">1</text><text x="81.61" y="32.35">2</text><text x="86.50" y="50.60">3</text><text x="81.61" y="68.85">4</text><text x="68.25" y="82.21">5</text><text x="50.00" y="87.10">6</text><text x="31.75" y="82.21">7</text><text x="18.39" y="68.85">8</text><text x="13.50" y="50.60">9</text><text x="18.39" y="32.35">10</text><text x="31.75" y="18.99">11</text><text x="50.00" y="14.10">12</text></g>
+        <line id="h-hour" class="hand hour" x1="50" y1="54" x2="50" y2="30"/>
+        <line id="h-min" class="hand min" x1="50" y1="56" x2="50" y2="19"/>
+        <g id="h-sec" class="hand-sec"><line x1="50" y1="60" x2="50" y2="12"/><circle cx="50" cy="12" r="1.8"/></g>
+        <circle class="pivot" cx="50" cy="50" r="2.6"/>
+      </svg>
+      <div class="digital">
+        <span class="d-time" id="d-time">--:--<small>:--</small></span>
+        <span class="d-date" id="d-date">–</span>
+      </div>
+    </div>
+    <span id="conn" class="conn off" role="status"><i aria-hidden="true"></i><span>Connecting</span></span>
+    <div class="search" role="search">
+      <svg class="s-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+      <input id="q" type="search" placeholder="Find a vehicle, driver or zone" autocomplete="off" spellcheck="false"
+             aria-label="Find a vehicle, driver or zone" aria-controls="q-results" aria-expanded="false" role="combobox">
+      <kbd aria-hidden="true">/</kbd>
+      <ul id="q-results" class="q-results" role="listbox" hidden></ul>
+    </div>
+    <div id="theme" class="theme-switch" role="radiogroup" aria-label="Theme">
+      <button type="button" role="radio" data-pref="system" title="Follow the system" aria-label="System theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/></svg></button>
+      <button type="button" role="radio" data-pref="light" title="Light" aria-label="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"/></svg></button>
+      <button type="button" role="radio" data-pref="dark" title="Dark" aria-label="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6Z"/></svg></button>
+    </div>
   </div>
 </header>
 
-<section class="kpis" aria-label="Key indicators">
-  <div class="kpi"><span class="k-label">Vehicles live</span><span class="k-val" id="k-veh">0</span>
-    <span class="k-sub" id="k-veh-sub">ICE · EV</span></div>
-  <div class="kpi"><span class="k-label">Open incidents</span><span class="k-val" id="k-open">0</span>
-    <span class="k-sub" id="k-crit">0 critical</span></div>
-  <div class="kpi"><span class="k-label">Alert compression</span><span class="k-val" id="k-comp">–</span>
-    <span class="k-sub" id="k-comp-sub">raw detections → incidents</span></div>
-  <div class="kpi"><span class="k-label">Failures prevented</span><span class="k-val" id="k-prev">0</span>
-    <span class="k-sub" id="k-prev-sub">0 occurred</span></div>
-  <div class="kpi"><span class="k-label">Median warning ahead</span><span class="k-val" id="k-warn">–</span>
-    <span class="k-sub" id="k-lead">lead before fault code: –</span></div>
-  <div class="kpi"><span class="k-label">Fleet health</span><span class="k-val" id="k-health">–</span>
-    <span class="k-sub" id="k-driver">avg driver score –</span></div>
+<section class="instruments" aria-label="Fleet summary">
+  <div class="gauge t-coolant"><span class="g-val" id="k-veh">0</span><span class="g-label"><svg class="g-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16V7h11v9M14 10h4l3 3v3h-7"/><circle cx="7" cy="17" r="1.8"/><circle cx="17" cy="17" r="1.8"/></svg>vehicles live</span><span class="g-note" id="k-veh-sub">–</span></div>
+  <div class="gauge t-amber"><span class="g-val" id="k-open">0</span><span class="g-label"><svg class="g-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 20H2Z"/><path d="M12 10v4M12 17v.5"/></svg>open incidents</span><span class="g-note" id="k-crit">0 critical</span><svg class="g-trend" id="t-open" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+  <div class="gauge t-ev"><span class="g-val" id="k-comp">–</span><span class="g-label"><svg class="g-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8Z"/></svg>fewer alerts to people</span><span class="g-note" id="k-comp-sub">–</span><svg class="g-trend" id="t-comp" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+  <div class="gauge t-go"><span class="g-val" id="k-prev">0</span><span class="g-label"><svg class="g-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 6v6c0 4.5-3.4 7.8-8 9-4.6-1.2-8-4.5-8-9V6Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>failures prevented</span><span class="g-note" id="k-prev-sub">–</span><svg class="g-trend" id="t-prev" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+  <div class="gauge t-amber"><span class="g-val" id="k-warn">–</span><span class="g-label"><svg class="g-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>median warning ahead</span><span class="g-note" id="k-lead">–</span></div>
+  <div class="gauge t-go"><span class="g-val" id="k-health">–</span><span class="g-meter" aria-hidden="true"><i id="k-health-bar"></i></span><span class="g-label"><svg class="g-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg>fleet health</span><span class="g-note" id="k-driver">–</span><svg class="g-trend" id="t-health" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"></svg></div>
 </section>
 
-<main class="grid">
-  <section class="mapwrap" aria-label="Fleet map">
-    <div id="map"></div>
-    <div class="legend">
-      <span><i class="dot ok"></i>healthy</span><span><i class="dot warn"></i>warning</span>
-      <span><i class="dot crit"></i>critical</span><span><i class="sq ev"></i>EV</span>
-      <span><i class="zone school"></i>school zone</span><span><i class="zone noentry"></i>HGV no-entry</span>
-      <span><i class="zone bay"></i>service bay</span>
-    </div>
-  </section>
+<section class="pipeline" aria-label="Pipeline health">
+  <div class="pl-head">
+    <h2>Pipeline on Condense</h2>
+    <span class="topic">Each stage is its own app on Kafka. Times come from the trace each message carries.</span>
+    <p class="pl-rate"><span class="throughput"><b id="rate">0</b> msg/s</span> <span class="throughput" title="End-to-end latency from the simulator to this page"><b id="p50">–</b> median, <b id="p95">–</b> p95</span></p>
+  </div>
+  <ol id="pipeline" class="pl"></ol>
+</section>
 
-  <section class="feed" aria-label="Incidents">
-    <div class="feed-head">
-      <h2>Incidents</h2>
-      <div class="tabs" role="tablist">
-        <button class="tab active" data-filter="active">Active</button>
-        <button class="tab" data-filter="all">All</button>
+<main class="board">
+  <section class="map-panel" aria-label="Fleet map">
+    <div id="map"></div>
+    <div class="map-tools">
+      <button id="replay-btn" class="tool" type="button" title="Replay the last 30 minutes (r)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/><path d="M12 8v4l3 2"/></svg>Replay</button>
+      <div class="layers">
+        <button id="layers-btn" class="tool" type="button" aria-expanded="false" aria-controls="layers-menu" title="Map layers">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg>Layers</button>
+        <div id="layers-menu" class="layers-menu" hidden>
+          <label><input type="checkbox" data-layer="routes" checked> Routes</label>
+          <label><input type="checkbox" data-layer="zones" checked> Zones and service bays</label>
+          <label><input type="checkbox" data-layer="heat"> Incident heat (h)</label>
+          <label><input type="checkbox" data-layer="halos" checked> Alert halos</label>
+        </div>
       </div>
     </div>
-    <div id="incidents" class="cards"><p class="empty">No incidents yet. Inject a scenario below.</p></div>
-  </section>
-
-  <section class="panel control" aria-label="Scenario control">
-    <h2>Live scenario injection <small>→ <code id="ctl-topic">sim.control</code></small></h2>
-    <div id="scenarios" class="btns"></div>
-    <div class="btns sec">
-      <button id="reel" class="ghost">▶ Demo reel</button>
-      <button id="clear" class="ghost">Clear scenarios</button>
+    <div id="replay" class="replay" hidden>
+      <button id="rp-play" class="tool" type="button" aria-label="Play">
+        <svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7Z"/></svg>
+        <svg class="pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h3v14H8zM13 5h3v14h-3z"/></svg></button>
+      <input id="rp-range" type="range" min="0" max="1" step="1000" value="0" aria-label="Replay time">
+      <span id="rp-label" class="rp-label">–</span>
+      <button id="rp-live" class="tool live" type="button">Back to live</button>
     </div>
-    <ul id="acks" class="acks"></ul>
+    <ul class="legend" aria-label="Map key">
+      <li><i class="key ok"></i>Healthy</li><li><i class="key warn"></i>Warning</li><li><i class="key crit"></i>Critical</li>
+      <li><i class="key ev"></i>EV van</li><li><i class="key school"></i>School zone</li>
+      <li><i class="key noentry"></i>Truck no-entry</li><li><i class="key bay"></i>Service bay</li>
+    </ul>
   </section>
 
-  <section class="panel dispatch" aria-label="Dispatch">
-    <h2>Dispatch <small>driver · maintenance · ops</small></h2>
+  <section class="incidents side" aria-label="Incidents and fleet">
+    <div class="pane-head tabs-head">
+      <div class="tabs" role="tablist" aria-label="Right panel">
+        <button class="tab active" type="button" role="tab" aria-selected="true" aria-controls="tab-incidents" data-tab="incidents">Incidents <b id="n-inc">0</b></button>
+        <button class="tab" type="button" role="tab" aria-selected="false" aria-controls="tab-fleet" data-tab="fleet">Fleet <b id="n-fleet">0</b></button>
+      </div>
+    </div>
+    <div id="tab-incidents" class="tabpanel" role="tabpanel">
+      <div class="filters">
+        <div class="segmented" data-key="scope" aria-label="Which incidents">
+          <button class="seg active" type="button" data-val="active">Active</button>
+          <button class="seg" type="button" data-val="all">All</button>
+        </div>
+        <div class="segmented" data-key="sev" aria-label="Severity">
+          <button class="seg active" type="button" data-val="all">Any severity</button>
+          <button class="seg" type="button" data-val="critical">Critical</button>
+        </div>
+        <div class="chips" data-key="family" aria-label="Incident type">
+          <button class="chip active" type="button" data-val="all">All types</button>
+          <button class="chip fam-health" type="button" data-val="health">Vehicle health</button>
+          <button class="chip fam-energy" type="button" data-val="energy">Charge</button>
+          <button class="chip fam-driving" type="button" data-val="driving">Driving</button>
+          <button class="chip fam-rules" type="button" data-val="rules">Zone rules</button>
+        </div>
+        <button id="veh-filter" class="chip removable" type="button" hidden></button>
+      </div>
+      <div id="incidents" class="feed" aria-live="polite"></div>
+      <p id="feed-empty" class="empty">Nothing needs attention. Run a scenario below to see an incident unfold.</p>
+    </div>
+    <div id="tab-fleet" class="tabpanel" role="tabpanel" hidden>
+      <div class="filters">
+        <div class="segmented" data-key="fstatus" aria-label="Status">
+          <button class="seg active" type="button" data-val="all">All</button>
+          <button class="seg" type="button" data-val="ok">Healthy</button>
+          <button class="seg" type="button" data-val="warn">Warning</button>
+          <button class="seg" type="button" data-val="crit">Critical</button>
+        </div>
+        <div class="segmented" data-key="ftype" aria-label="Vehicle type">
+          <button class="seg active" type="button" data-val="all">All types</button>
+          <button class="seg" type="button" data-val="ICE">Diesel</button>
+          <button class="seg" type="button" data-val="EV">EV</button>
+        </div>
+        <div class="chips" data-key="fzone" aria-label="Location">
+          <button class="chip active" type="button" data-val="all">Anywhere</button>
+          <button class="chip fam-rules" type="button" data-val="school">In a school zone</button>
+          <button class="chip fam-crit" type="button" data-val="no_entry">In the no-entry zone</button>
+          <button class="chip" type="button" data-val="stopped">Stopped</button>
+        </div>
+        <label class="sort">Sort by
+          <select id="fsort">
+            <option value="status">Needs attention first</option>
+            <option value="health">Lowest health</option>
+            <option value="driver">Lowest driver score</option>
+            <option value="speed">Fastest</option>
+            <option value="id">Vehicle ID</option>
+          </select>
+        </label>
+      </div>
+      <p class="fleet-note" id="fleet-note"></p>
+      <ul id="fleet" class="fleet"></ul>
+      <p id="fleet-empty" class="empty" hidden>No vehicle matches these filters.</p>
+    </div>
+  </section>
+
+  <section class="pane control" aria-label="Scenarios">
+    <div class="pane-head">
+      <h2>Run a scenario</h2>
+      <span class="topic">Commands go to <code id="ctl-topic">zoon_ops</code></span>
+    </div>
+    <div id="scenarios" class="scenario-groups"></div>
+    <div class="control-row">
+      <button id="reel" class="quiet" type="button">Play demo reel</button>
+      <button id="clear" class="quiet" type="button">Clear scenarios</button>
+    </div>
+    <ul id="acks" class="acks" aria-live="polite"></ul>
+  </section>
+
+  <section class="pane dispatch" aria-label="Dispatch log">
+    <div class="pane-head"><h2>Dispatch log</h2><span class="topic">Messages sent to drivers, workshops and ops</span></div>
     <ul id="dispatch" class="dlist"></ul>
   </section>
 
-  <section class="panel drivers" aria-label="Driver coaching">
-    <h2>Driver coaching <small>lowest scores</small></h2>
+  <section class="pane orders" aria-label="Work orders">
+    <div class="pane-head"><h2>Work orders</h2><span class="topic">Booked by the incident engine; closed when the incident resolves</span></div>
+    <div class="wo-board">
+      <div class="wo-col"><h3>Urgent <b id="wo-n-urgent">0</b></h3><ul id="wo-urgent"></ul></div>
+      <div class="wo-col"><h3>Booked <b id="wo-n-booked">0</b></h3><ul id="wo-booked"></ul></div>
+      <div class="wo-col"><h3>Closed <b id="wo-n-closed">0</b></h3><ul id="wo-closed"></ul></div>
+    </div>
+  </section>
+
+  <section class="pane drivers" aria-label="Driver coaching">
+    <div class="pane-head"><h2>Driver coaching</h2><span class="topic">Lowest scores first</span></div>
     <ol id="drivers" class="drv"></ol>
   </section>
 
-  <section class="panel impact" aria-label="Impact">
-    <h2>Impact <small>assumptions are editable, not data</small></h2>
-    <label>Cost of one roadside breakdown (₹)
-      <input id="cost" type="number" value="85000" min="0" step="5000"></label>
-    <label>Downtime per breakdown (hours)
-      <input id="downtime" type="number" value="18" min="0" step="1"></label>
-    <div class="impact-out">
-      <div><span id="i-cost">₹0</span><small>estimated cost avoided</small></div>
-      <div><span id="i-hours">0 h</span><small>vehicle downtime avoided</small></div>
-      <div><span id="i-alerts">0</span><small>alerts not sent to humans</small></div>
+  <section class="pane impact" aria-label="Impact">
+    <div class="pane-head"><h2>Impact</h2><span class="topic">Your assumptions, not measured data</span></div>
+    <div class="assume">
+      <label>Cost of one roadside breakdown (₹)<input id="cost" type="number" value="85000" min="0" step="5000"></label>
+      <label>Downtime per breakdown (hours)<input id="downtime" type="number" value="18" min="0" step="1"></label>
     </div>
+    <dl class="impact-out">
+      <div><dt>Estimated cost avoided</dt><dd id="i-cost">₹0</dd></div>
+      <div><dt>Vehicle downtime avoided</dt><dd id="i-hours">0 h</dd></div>
+      <div><dt>Alerts kept away from people</dt><dd id="i-alerts">0</dd></div>
+    </dl>
+  </section>
+  <section class="pane evs" aria-label="EV fleet">
+    <div class="pane-head"><h2>EV fleet</h2><span class="topic" id="ev-sub">–</span></div>
+    <div id="ev-body" class="ev-body"></div>
+  </section>
+
+  <section class="pane zones" aria-label="Zones">
+    <div class="pane-head"><h2>Zones</h2><span class="topic">Who is inside now, and incidents in the last 30 minutes</span></div>
+    <ul id="zone-list" class="zone-list"></ul>
   </section>
 </main>
 
+<main id="project" class="project" hidden aria-label="Project on GitHub"></main>
+
+<aside id="drawer" class="drawer" role="dialog" aria-modal="false" aria-labelledby="dr-title" hidden>
+  <div class="dr-panel" tabindex="-1">
+    <button id="dr-close" class="icon-btn dr-close" type="button" aria-label="Close vehicle profile">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <div id="dr-body"></div>
+  </div>
+</aside>
+
+<div id="pin-tip" class="pin-tip" role="tooltip" hidden></div>
+
+<dialog id="help" class="help" aria-labelledby="help-title">
+  <h2 id="help-title">Keyboard shortcuts</h2>
+  <dl>
+    <div><dt><kbd>/</kbd> or <kbd>⌘K</kbd></dt><dd>Find a vehicle, driver or zone</dd></div>
+    <div><dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Next or previous incident, and show it on the map</dd></div>
+    <div><dt><kbd>Enter</kbd></dt><dd>Open the selected incident's vehicle</dd></div>
+    <div><dt><kbd>i</kbd> <kbd>f</kbd></dt><dd>Incidents or Fleet tab</dd></div>
+    <div><dt><kbd>r</kbd></dt><dd>Replay the last 30 minutes</dd></div>
+    <div><dt><kbd>h</kbd></dt><dd>Incident heat on the map</dd></div>
+    <div><dt><kbd>t</kbd></dt><dd>Theme: system, light, dark</dd></div>
+    <div><dt><kbd>g</kbd></dt><dd>Project on GitHub</dd></div>
+    <div><dt><kbd>Esc</kbd></dt><dd>Close whatever is open</dd></div>
+  </dl>
+  <form method="dialog"><button class="quiet" type="submit">Close</button></form>
+</dialog>
+
 <footer class="foot">
   <span id="attrib"></span>
-  <span>Simulated data: every vehicle, driver, zone and event is synthetic.</span>
+  <span>Every vehicle, driver, zone and event is synthetic. Press <kbd>?</kbd> for shortcuts.</span>
 </footer>
 
 <script src="static/vendor/leaflet/leaflet.js"></script>

@@ -68,3 +68,28 @@ def test_merge_drops_unmatched_after_grace():
     m.handle("health", {"vehicle_id": "V1", "ts": T0, "type": "dtc_raised"}, T0)
     late = {"vehicle_id": "V1", "ts": T0 + 11 * 60_000, "type": "threshold_alert", "field": "coolant_c"}
     assert list(m.handle("thermal", late, T0)) == []
+
+
+def test_merge_only_pairs_alerts_of_the_same_family():
+    m = MergeStage()
+    alert = {"vehicle_id": "V1", "ts": T0, "type": "threshold_alert", "field": "coolant_c"}
+    assert list(m.handle("thermal", alert, T0)) == []
+    oil = {"vehicle_id": "V1", "ts": T0 + 1000, "type": "predictive_warning", "signal": "oil_bar", "family": "oil"}
+    assert list(m.handle("health", oil, T0 + 1000)) == []
+    hot = {"vehicle_id": "V1", "ts": T0 + 2000, "type": "predictive_warning", "signal": "coolant_c",
+           "family": "engine_thermal"}
+    out = list(m.handle("health", hot, T0 + 2000))
+    assert len(out) == 1 and out[0].value["signal"] == "coolant_c"
+    pack = {"vehicle_id": "V1", "ts": T0 + 3000, "type": "threshold_alert", "field": "pack_c"}
+    assert list(m.handle("thermal", pack, T0 + 3000)) == []
+
+
+def test_school_hours_can_be_overridden(monkeypatch):
+    school = next(z for z in geo.zones() if z.type == "school")
+    night = 1_764_342_000_000
+    monkeypatch.delenv("SCHOOL_HOURS", raising=False)
+    assert school.rule_active(night) is False
+    monkeypatch.setenv("SCHOOL_HOURS", "0-24")
+    assert school.rule_active(night) is True
+    monkeypatch.setenv("SCHOOL_HOURS", "nonsense")
+    assert school.rule_active(night) is False

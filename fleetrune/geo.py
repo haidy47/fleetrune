@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
@@ -25,6 +26,21 @@ def bearing_deg(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     x = math.sin(dl) * math.cos(p2)
     y = math.cos(p1) * math.sin(p2) - math.sin(p1) * math.cos(p2) * math.cos(dl)
     return (math.degrees(math.atan2(x, y)) + 360) % 360
+
+
+def school_hours_override() -> list[list[int]] | None:
+    raw = os.environ.get("SCHOOL_HOURS", "").strip()
+    try:
+        start, end = (int(x) for x in raw.split("-"))
+    except ValueError:
+        return None
+    if not 0 <= start < end <= 24:
+        return None
+    return [[start, 0, 23, 59]] if end == 24 else [[start, 0, end, 0]]
+
+
+def hours_label(hours: list[list[int]]) -> str:
+    return ", ".join(f"{h0:02d}:{m0:02d}-{h1:02d}:{m1:02d}" for h0, m0, h1, m1 in hours)
 
 
 def point_in_polygon(lat: float, lon: float, poly: list[list[float]]) -> bool:
@@ -60,7 +76,7 @@ class Zone:
         return False
 
     def rule_active(self, ts_ms: int) -> bool:
-        hours = self.rule.get("hours")
+        hours = (school_hours_override() if self.type == "school" else None) or self.rule.get("hours")
         if not hours:
             return True
         t = datetime.fromtimestamp(ts_ms / 1000, IST)

@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
+from .. import dtc as DTC
 from .. import geo
 from ..contracts import normalise, stable_id
 from ..runtime import Out, Stage
@@ -82,6 +83,17 @@ class RouterStage(Stage):
                 return [Out(dest, msg, key=msg.get("vehicle_id"))]
         return ()
 
+
+_SIGNAL_FAMILY = {"coolant_c": "engine_thermal", "pack_c": "ev_battery", "oil_bar": "oil"}
+
+
+def _family(msg: dict) -> str | None:
+    for k in ("signal", "field"):
+        if msg.get(k) in _SIGNAL_FAMILY:
+            return _SIGNAL_FAMILY[msg[k]]
+    if msg.get("dtc_code"):
+        return DTC.family(msg["dtc_code"]) or None
+    return msg.get("family")
 
 @dataclass
 class _Rule:
@@ -193,11 +205,15 @@ class MergeStage(Stage):
         if topic == "health":
             if msg.get("type") not in ("predictive_warning", "dtc_raised"):
                 return ()
-            alerts = self.s.alerts.get(vid, [])
+            alerts = [p for p in self.s.alerts.get(vid, []) if _family(p.msg) == _family(msg)]
             if alerts:
                 return [Out("context", self._merge(msg, alerts[-1].msg), key=vid)]
             self.s.health.setdefault(vid, []).append(_Pending(ts, msg))
             return ()
-        pend = self.s.health.pop(vid, [])
+        pend = self.s.health.get(vid, [])
+        match = [p for p in pend if _family(p.msg) == _family(msg)]
+        self.s.health[vid] = [p for p in pend if p not in match]
+        if not self.s.health[vid]:
+            del self.s.health[vid]
         self.s.alerts.setdefault(vid, []).append(_Pending(ts, msg))
-        return [Out("context", self._merge(p.msg, msg), key=vid) for p in pend[-1:]]
+        return [Out("context", self._merge(p.msg, msg), key=vid) for p in match[-1:]]

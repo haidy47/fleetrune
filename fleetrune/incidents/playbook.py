@@ -60,6 +60,9 @@ def action(family: str, severity: int, ctx: dict) -> dict:
             "maintenance": "HV battery thermal inspection: coolant pump, cell temperature spread, BMS log.",
         }
     if family == "energy":
+        if ctx.get("status") == "resolved":
+            return {"ops": f"{vid}: {ctx.get('detail', 'charged')}. Back in service.", "driver": "",
+                    "driver_code": "", "maintenance": ""}
         return {
             "ops": f"{vid}: {ctx.get('detail', 'low charge')}. Re-route to charge at {_bay(bay)}; "
                    "reassign remaining drops if needed.",

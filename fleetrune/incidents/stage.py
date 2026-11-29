@@ -45,6 +45,8 @@ class Incident:
     eta_failure_ts: int | None = None
     corroborated: bool = False
     merge_seen: bool = False
+    wo_priority: str | None = None
+    window_events: int = 0
     prevented_counted: bool = False
     raw_event_count: int = 0
     evidence: list[dict] = field(default_factory=list)
@@ -99,6 +101,7 @@ class IncidentStage(Stage):
         self.prevented = 0
         self.failures = 0
         self._now = 0
+        self._clock = 0
 
     def _ctx(self, vid: str) -> VehicleCtx:
         return self.vehicles.setdefault(vid, VehicleCtx())
@@ -108,7 +111,7 @@ class IncidentStage(Stage):
         bay = geo.nearest_service_bay(ctx.lat or inc.lat, ctx.lon or inc.lon, inc.powertrain or "ICE")
         text = action(inc.family, inc.severity, {
             "vehicle_id": inc.vehicle_id, "driver_id": inc.driver_id, "ttt_s": inc.ttt_s, "bay": bay,
-            "detail": inc.detail, "count": inc.raw_event_count,
+            "detail": inc.detail, "count": inc.window_events or inc.raw_event_count, "status": inc.status,
             "zone_type": (inc.zone or {}).get("zone_type"), "zone_name": (inc.zone or {}).get("zone_name"),
             "speed": inc.peak_speed or ctx.speed, "cap": ((inc.zone or {}).get("rule") or {}).get("speed_cap_kmh", 25),
         })
@@ -143,31 +146,34 @@ class IncidentStage(Stage):
         }, text
 
     def _emit(self, inc: Incident, now: int, reason: str) -> list[Out]:
+        t = self._clock or now
         inc.version += 1
-        inc.updated_ts = now
+        inc.updated_ts = t
         rec, text = self._record(inc)
         rec["change"] = reason
         outs = [Out("incidents", rec, key=inc.vehicle_id)]
         step = f"{inc.status}:{inc.severity}"
         if inc.status in ("open", "escalated") and step not in inc.dispatched:
             inc.dispatched.add(step)
-            base = {"incident_id": inc.incident_id, "vehicle_id": inc.vehicle_id, "ts": now,
+            base = {"incident_id": inc.incident_id, "vehicle_id": inc.vehicle_id, "ts": t,
                     "family": inc.family, "severity": rec["severity"], _TRACE: list(inc.trace)}
             outs.append(Out("dispatch", {**base, "dispatch_id": stable_id(inc.incident_id, step, "ops"),
                                          "channel": "ops", "text": text["ops"]}, key=inc.vehicle_id))
             if text["driver"]:
-                inc.notice_ts = inc.notice_ts or now
+                inc.notice_ts = inc.notice_ts or t
                 outs.append(Out("dispatch", {**base, "dispatch_id": stable_id(inc.incident_id, step, "drv"),
                                              "channel": "driver", "text": text["driver"],
                                              "action_code": text["driver_code"]}, key=inc.vehicle_id))
-            if text["maintenance"] and inc.family in HEALTH_FAMILIES:
+            priority = "P1" if inc.severity >= 3 else "P2"
+            if text["maintenance"] and inc.family in HEALTH_FAMILIES and priority != inc.wo_priority:
+                inc.wo_priority = priority
                 bay = rec["nearest_service"]
                 outs.append(Out("dispatch", {
                     **base, "dispatch_id": stable_id(inc.incident_id, step, "wo"), "channel": "maintenance",
                     "text": text["maintenance"],
                     "work_order": {
                         "wo_id": "WO-" + stable_id(inc.incident_id, n=8).upper(),
-                        "priority": "P1" if inc.severity >= 3 else "P2",
+                        "priority": priority,
                         "component": _component(inc),
                         "dtc": sorted(self._ctx(inc.vehicle_id).dtc),
                         "recommended_bay": bay,
@@ -229,9 +235,12 @@ class IncidentStage(Stage):
 
     def handle(self, topic: str, msg: dict, now: int) -> Iterable[Out]:
         self._now = now
+        ts = msg.get("ts") or msg.get("ts_source_b") or msg.get("ts_source_a")
+        self._clock = int(ts) if isinstance(ts, int | float) else now
         if topic == "enriched":
             return self._on_telemetry(msg, now)
-        self.raw_events += 1
+        if topic in ("safety", "health", "thermal"):
+            self.raw_events += 1
         if topic == "geofence":
             return self._on_geofence(msg, now)
         if topic == "thermal":
@@ -291,7 +300,7 @@ class IncidentStage(Stage):
                 inc.status, inc.severity = "escalated", 3
                 self._evidence(inc, msg, "notice_ignored",
                                f"Still driving at {c.speed:.0f} km/h {round((c.ts - inc.notice_ts) / 1000)} s "
-                               "after the pull-over notice")
+                               "after the stop notice")
                 outs += self._emit(inc, now, "escalated: driver did not stop")
             elif inc.status == "mitigated" and c.moving_since and c.ts - c.moving_since > 30_000 and c.speed > 10:
                 inc.status, inc.severity = "escalated", 3
@@ -319,7 +328,8 @@ class IncidentStage(Stage):
             for m in recent[:-1]:
                 self._evidence(inc, m, m.get("type", "safety"), m.get("detail", ""))
         self._evidence(inc, msg, msg.get("type", "safety"), msg.get("detail", ""))
-        inc.detail = f"{inc.raw_event_count} harsh/overspeed events in 10 min"
+        inc.window_events = len(recent)
+        inc.detail = f"{len(recent)} harsh/overspeed events in 10 min"
         return self._emit(inc, now, "opened" if new else "updated")
 
     def _on_health(self, msg: dict, now: int) -> list[Out]:
@@ -408,13 +418,17 @@ class IncidentStage(Stage):
         return self._emit(inc, now, "corroborated by threshold rule")
 
     def _on_context(self, msg: dict, now: int) -> list[Out]:
-        sig = msg.get("signal") or msg.get("field") or msg.get("field_source_b") or ""
+        sig = msg.get("signal") or msg.get("signal_source_a") or ""
         fam = SIGNAL_FAMILY.get(sig) or DTC.family(msg.get("dtc_code", "")) or ""
+        alert_field = msg.get("field_source_b") or msg.get("field") or ""
+        if not fam or ALERT_FAMILY.get(alert_field) != fam:
+            return []
         inc = self.open.get((msg["vehicle_id"], fam))
         if not inc or inc.merge_seen:
             return []
         first = not inc.corroborated
         inc.corroborated = inc.merge_seen = True
+        msg = {**msg, "ts": msg.get("ts") or msg.get("ts_source_b") or msg.get("ts_source_a") or now}
         self._evidence(inc, msg, "merged_context", "Prediction and threshold rule agree (Merge)")
         return self._emit(inc, now, "corroborated (merge)" if first else "merge confirms threshold rule")
 
@@ -438,6 +452,7 @@ class IncidentStage(Stage):
         if (msg.get("vehicle_class") or c.vclass) not in classes:
             return []
         if msg.get("transition") == "enter" and (zone is None or zone.rule_active(int(msg["ts"]))):
+            self.raw_events += 1
             inc, new = self._get_or_open(msg, "compliance", now)
             inc.zone = {k: msg.get(k) for k in ("zone_id", "zone_name", "zone_type")}
             inc.detail = f"HGV entered {msg.get('zone_name')}"
@@ -454,6 +469,7 @@ class IncidentStage(Stage):
         outs: list[Out] = []
         for (vid, fam), inc in list(self.open.items()):
             c = self._ctx(vid)
+            self._clock = c.ts or now
             if fam == "driving":
                 last = max((t for t, _ in c.safety_events), default=inc.opened_ts)
                 if c.ts and c.ts - last > DRIVING_QUIET_RESOLVE_MS:

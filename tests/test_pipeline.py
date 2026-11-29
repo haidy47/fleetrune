@@ -135,6 +135,7 @@ def test_merge_corroboration_is_visible_even_after_the_threshold_rule(warm):
     assert kinds.count("merged_context") == 1
     merged = next(e for e in final["evidence"] if e["type"] == "merged_context")
     assert "fr-merge" in merged["via"]
+    assert merged["ts"], "the merge line needs a time on the card"
 
 
 @pytest.mark.parametrize("seed", [8, 11, 14])
@@ -166,3 +167,75 @@ def test_ev_range_risk_resolves_once_the_van_has_charged(seed):
     assert final["status"] == "resolved", final["status"]
     assert final["evidence"][-1]["type"] == "charged"
     assert any(d["vehicle_id"] == vid and d.get("action_code") == "reroute_charge" for d in pipe.log["dispatch"])
+
+
+def test_quiet_fleet_has_no_harsh_braking_at_route_ends():
+    pipe, _ = build(Settings(fleet_size=30, seed=7, time_scale=2.0))
+    pipe.run(T0, 2400)
+    hb = [e for e in pipe.log["safety"] if e["type"] == "harsh_brake"]
+    assert hb == [], [e["detail"] for e in hb][:5]
+    drv = [r for r in incidents(pipe) if r["family"] == "driving"]
+    assert drv == []
+
+
+def test_compound_driver_is_finally_stopped_by_engine_protection():
+    pipe, sim = build(Settings(fleet_size=16, seed=11, time_scale=2.0))
+    t = pipe.run(T0, 30)
+    vid = inject(pipe, "compound", t)
+    pipe.run(t, 1500)
+    mine = [r for r in incidents(pipe) if r["vehicle_id"] == vid and r["family"] == "engine_thermal"]
+    assert any(r["status"] == "escalated" for r in mine)
+    assert mine[-1]["status"] == "resolved", mine[-1]["status"]
+    assert sim.by_id[vid].complies and sim.by_id[vid].coolant_c < 100
+
+
+def test_no_entry_truck_returns_to_its_own_route():
+    pipe, sim = build(Settings(fleet_size=8, seed=11, time_scale=2.0))
+    t = pipe.run(T0, 30)
+    home = {v.vid: v.route_id for v in sim.fleet}
+    vid = inject(pipe, "no_entry_breach", t)
+    assert sim.by_id[vid].route_id != home[vid]
+    pipe.run(t, 7200)
+    assert sim.by_id[vid].route_id == home[vid]
+
+
+def test_zone_transitions_are_not_counted_as_alerts():
+    pipe, _ = build(Settings(fleet_size=30, seed=7, time_scale=2.0))
+    pipe.run(T0, 600)
+    kpi = [k for k in pipe.log["incidents"] if k.get("record") == "kpi"][-1]
+    assert pipe.log["geofence"], "fleet should cross some zones"
+    assert kpi["raw_events"] == 0
+
+
+def test_driving_detail_counts_only_the_last_10_minutes(warm):
+    pipe, sim, t = warm
+    vid = inject(pipe, "harsh_driver", t)
+    pipe.run(t, 900)
+    last = [r for r in incidents(pipe) if r["vehicle_id"] == vid and r["family"] == "driving"][-1]
+    n = int(last["detail"].split()[0])
+    ev = [e for e in pipe.log["safety"] if e["vehicle_id"] == vid]
+    last_ts = max(e["ts"] for e in ev)
+    assert n == sum(1 for e in ev if last_ts - e["ts"] <= 10 * 60_000)
+
+
+def test_work_order_is_sent_once_per_priority():
+    pipe, sim = build(Settings(fleet_size=50, seed=3, time_scale=2.0))
+    t = pipe.run(T0, 30)
+    for sc in ("compound", "oil_leak", "overheat", "ev_thermal"):
+        inject(pipe, sc, t)
+        t = pipe.run(t, 5)
+    pipe.run(t, 900)
+    seen = {}
+    for d in pipe.log["dispatch"]:
+        if d["channel"] == "maintenance":
+            key = (d["incident_id"], d["work_order"]["priority"])
+            assert key not in seen, f"duplicate work order {key}"
+            seen[key] = d
+    assert seen
+
+
+def test_resolved_energy_card_does_not_ask_to_reroute():
+    from fleetrune.incidents.playbook import action
+
+    text = action("energy", 2, {"vehicle_id": "V1", "detail": "Charged to 31%", "status": "resolved"})
+    assert "Back in service" in text["ops"] and "Re-route" not in text["ops"] and text["driver"] == ""
